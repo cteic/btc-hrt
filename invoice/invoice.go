@@ -49,47 +49,38 @@ var networks = []network{
 
 // Feature is one feature bit the payee signalled.
 type Feature struct {
-	Bit      int
-	Name     string
-	Required bool
+	Bit      int    `json:"bit"`
+	Name     string `json:"name"`
+	Required bool   `json:"required"`
 }
 
-// Summary holds the decoded fields of an invoice in display-ready form.
+// Summary holds the decoded fields of an invoice in display-ready form. It is
+// plain data so it marshals cleanly to JSON.
 type Summary struct {
-	Network string
+	Network string `json:"network"`
 
 	// AmountMsat is nil when the invoice lets the payer choose the amount.
-	AmountMsat *uint64
+	AmountMsat *uint64 `json:"amount_msat,omitempty"`
 
-	Description     *string
-	DescriptionHash string
+	// Exactly one of Description and DescriptionHash is set.
+	Description     *string `json:"description,omitempty"`
+	DescriptionHash string  `json:"description_hash,omitempty"`
 
-	PaymentHash string
-	Payee       string
+	PaymentHash string `json:"payment_hash"`
+	Payee       string `json:"payee"`
 
-	CreatedAt time.Time
-	Expiry    time.Duration
+	CreatedAt     time.Time `json:"created_at"`
+	ExpirySeconds int64     `json:"expiry_seconds"`
+	ExpiresAt     time.Time `json:"expires_at"`
 
-	MinFinalCLTVDelta uint64
-	FallbackAddress   string
-	RouteHints        int
-	BlindedPaths      int
-	Features          []Feature
-}
+	// Expired is relative to the "now" passed to Parse.
+	Expired bool `json:"expired"`
 
-// IsAmountless reports whether the payer must choose the amount.
-func (s *Summary) IsAmountless() bool {
-	return s.AmountMsat == nil
-}
-
-// ExpiresAt is the moment after which the payee will refuse payment.
-func (s *Summary) ExpiresAt() time.Time {
-	return s.CreatedAt.Add(s.Expiry)
-}
-
-// IsExpired reports whether the invoice has expired at the given time.
-func (s *Summary) IsExpired(now time.Time) bool {
-	return !now.Before(s.ExpiresAt())
+	MinFinalCLTVDelta uint64    `json:"min_final_cltv_delta"`
+	FallbackAddress   string    `json:"fallback_address,omitempty"`
+	RouteHints        int       `json:"route_hints"`
+	BlindedPaths      int       `json:"blinded_paths"`
+	Features          []Feature `json:"features"`
 }
 
 // LooksLikeInvoice reports whether the input has a BOLT 11 prefix. It is a
@@ -112,8 +103,9 @@ func networkFor(input string) (network, bool) {
 }
 
 // Parse decodes and verifies a BOLT 11 invoice. It accepts an optional
-// "lightning:" URI prefix.
-func Parse(input string) (*Summary, error) {
+// "lightning:" URI prefix. now decides whether the invoice has expired; it is
+// a parameter so the function stays pure and testable.
+func Parse(input string, now time.Time) (*Summary, error) {
 	input = strings.TrimSpace(input)
 	if strings.HasPrefix(strings.ToLower(input), "lightning:") {
 		input = input[len("lightning:"):]
@@ -131,14 +123,18 @@ func Parse(input string) (*Summary, error) {
 		return nil, fmt.Errorf("%w (%s): %w", ErrInvalidInvoice, net.name, err)
 	}
 
-	return summarise(inv, net.name), nil
+	return summarise(inv, net.name, now), nil
 }
 
-func summarise(inv *zpay32.Invoice, networkName string) *Summary {
+func summarise(inv *zpay32.Invoice, networkName string, now time.Time) *Summary {
+	expiresAt := inv.Timestamp.Add(inv.Expiry())
 	s := &Summary{
 		Network:           networkName,
-		CreatedAt:         inv.Timestamp,
-		Expiry:            inv.Expiry(),
+		CreatedAt:         inv.Timestamp.UTC(),
+		ExpirySeconds:     int64(inv.Expiry() / time.Second),
+		ExpiresAt:         expiresAt.UTC(),
+		Expired:           !now.Before(expiresAt),
+		Features:          []Feature{},
 		MinFinalCLTVDelta: inv.MinFinalCLTVExpiry(),
 		Description:       inv.Description,
 		RouteHints:        len(inv.RouteHints),
@@ -184,14 +180,13 @@ func features(fv *lnwire.FeatureVector) []Feature {
 	return out
 }
 
-// Write prints the summary as plain English. now is passed in so the
-// expired/not-expired line is deterministic in tests.
-func (s *Summary) Write(w io.Writer, now time.Time) error {
+// Write prints the summary as plain English.
+func (s *Summary) Write(w io.Writer) error {
 	p := &printer{w: w}
 
 	p.line("Lightning invoice on %s.", s.Network)
 
-	if s.IsAmountless() {
+	if s.AmountMsat == nil {
 		p.line("Amount: not set. The payer chooses how much to send.")
 	} else {
 		p.line("Amount: %s.", formatMsat(*s.AmountMsat))
@@ -209,13 +204,13 @@ func (s *Summary) Write(w io.Writer, now time.Time) error {
 	p.line("Payment hash: %s.", s.PaymentHash)
 	p.line("Payee node: %s.", s.Payee)
 
-	p.line("Created: %s.", s.CreatedAt.UTC().Format(time.RFC3339))
-	expires := s.ExpiresAt().UTC().Format(time.RFC3339)
-	if s.IsExpired(now) {
-		p.line("Expiry: %s after creation, so it expired at %s. Do not pay it.", s.Expiry, expires)
+	p.line("Created: %s.", s.CreatedAt.Format(time.RFC3339))
+	expiry := time.Duration(s.ExpirySeconds) * time.Second
+	expires := s.ExpiresAt.Format(time.RFC3339)
+	if s.Expired {
+		p.line("Expiry: %s after creation, so it expired at %s. Do not pay it.", expiry, expires)
 	} else {
-		p.line("Expiry: %s after creation, so it is valid until %s (%s from now).",
-			s.Expiry, expires, s.ExpiresAt().Sub(now).Round(time.Second))
+		p.line("Expiry: %s after creation, so it is valid until %s.", expiry, expires)
 	}
 
 	p.line("Final hop time lock: at least %d blocks.", s.MinFinalCLTVDelta)

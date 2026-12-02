@@ -170,7 +170,7 @@ func TestParseValidSpecVectors(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Parse(tc.invoice)
+			got, err := Parse(tc.invoice, time.Now())
 			if err != nil {
 				t.Fatalf("Parse: %v", err)
 			}
@@ -196,8 +196,11 @@ func TestParseValidSpecVectors(t *testing.T) {
 			if !got.CreatedAt.Equal(tc.createdAt) {
 				t.Errorf("CreatedAt = %v, want %v", got.CreatedAt, tc.createdAt)
 			}
-			if got.Expiry != tc.expiry {
-				t.Errorf("Expiry = %v, want %v", got.Expiry, tc.expiry)
+			if got.ExpirySeconds != int64(tc.expiry/time.Second) {
+				t.Errorf("ExpirySeconds = %d, want %d", got.ExpirySeconds, int64(tc.expiry/time.Second))
+			}
+			if !got.Expired {
+				t.Errorf("Expired = false, want true: every spec vector is from 2017 or 2019")
 			}
 			if got.FallbackAddress != tc.fallback {
 				t.Errorf("FallbackAddress = %q, want %q", got.FallbackAddress, tc.fallback)
@@ -278,7 +281,7 @@ func TestParseRejectsBadInput(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Parse(tc.invoice)
+			got, err := Parse(tc.invoice, time.Now())
 			if err == nil {
 				t.Fatalf("Parse succeeded with %+v, want error", got)
 			}
@@ -313,33 +316,35 @@ func TestNetworkPrefixOrder(t *testing.T) {
 	}
 }
 
-func TestWriteExpiry(t *testing.T) {
-	created := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
-	s := &Summary{
-		Network:     "regtest",
-		AmountMsat:  msat(1_500),
-		Description: str("test"),
-		CreatedAt:   created,
-		Expiry:      time.Hour,
-	}
+func TestParseExpiredRelativeToNow(t *testing.T) {
+	// Spec vector "cup of coffee": created 1496314658, expires 60 seconds later.
+	const coffee = "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vgpfna3rh"
 
 	tests := []struct {
-		name string
-		now  time.Time
-		want string
+		name        string
+		now         time.Time
+		wantExpired bool
+		wantLine    string
 	}{
-		{"still valid", created.Add(30 * time.Minute), "valid until 2026-12-02T13:00:00Z (30m0s from now)"},
-		{"exactly at expiry", created.Add(time.Hour), "expired at 2026-12-02T13:00:00Z"},
-		{"long expired", created.Add(48 * time.Hour), "expired at 2026-12-02T13:00:00Z"},
+		{"one second after creation", specTimestamp.Add(time.Second), false, "valid until 2017-06-01T10:58:38Z"},
+		{"exactly at expiry", specTimestamp.Add(time.Minute), true, "expired at 2017-06-01T10:58:38Z"},
+		{"years later", time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC), true, "Do not pay it"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			got, err := Parse(coffee, tc.now)
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if got.Expired != tc.wantExpired {
+				t.Errorf("Expired = %v, want %v", got.Expired, tc.wantExpired)
+			}
 			var buf bytes.Buffer
-			if err := s.Write(&buf, tc.now); err != nil {
+			if err := got.Write(&buf); err != nil {
 				t.Fatalf("Write: %v", err)
 			}
-			if !strings.Contains(buf.String(), tc.want) {
-				t.Errorf("output missing %q:\n%s", tc.want, buf.String())
+			if !strings.Contains(buf.String(), tc.wantLine) {
+				t.Errorf("output missing %q:\n%s", tc.wantLine, buf.String())
 			}
 		})
 	}
