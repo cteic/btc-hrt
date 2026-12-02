@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/btcsuite/btcd/wire"
@@ -21,6 +22,9 @@ const p2shP2wpkhTx = "01000000000101db6b1b20aa0fd7b23880be2ecbd4a98130974cf4748f
 // and segwit v0 inputs:
 // https://github.com/bitcoin/bips/blob/master/bip-0341/wallet-test-vectors.json
 const taprootTx = "020000000001097de20cbff686da83a54981d2b9bab3586f4ca7e48f57f5b55963115f3b334e9c010000000000000000d7b7cab57b1393ace2d064f4d4a2cb8af6def61273e127517d44759b6dafdd990000000000fffffffff8e1f583384333689228c5d28eac13366be082dc57441760d957275419a41842000000006b4830450221008f3b8f8f0537c420654d2283673a761b7ee2ea3c130753103e08ce79201cf32a022079e7ab904a1980ef1c5890b648c8783f4d10103dd62f740d13daa79e298d50c201210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798fffffffff0689180aa63b30cb162a73c6d2a38b7eeda2a83ece74310fda0843ad604853b0100000000feffffffaa5202bdf6d8ccd2ee0f0202afbbb7461d9264a25e5bfd3c5a52ee1239e0ba6c0000000000feffffff956149bdc66faa968eb2be2d2faa29718acbfe3941215893a2a3446d32acd050000000000000000000e664b9773b88c09c32cb70a2a3e4da0ced63b7ba3b22f848531bbb1d5d5f4c94010000000000000000e9aa6b8e6c9de67619e6a3924ae25696bb7b694bb677a632a74ef7eadfd4eabf0000000000ffffffffa778eb6a263dc090464cd125c466b5a99667720b1c110468831d058aa1b82af10100000000ffffffff0200ca9a3b000000001976a91406afd46bcdfd22ef94ac122aa11f241244a37ecc88ac807840cb0000000020ac9a87f5594be208f8532db38cff670c450ed2fea8fcdefcc9a663f78bab962b0141ed7c1647cb97379e76892be0cacff57ec4a7102aa24296ca39af7541246d8ff14d38958d4cc1e2e478e4d4a764bbfd835b16d4e314b72937b29833060b87276c030141052aedffc554b41f52b521071793a6b88d6dbca9dba94cf34c83696de0c1ec35ca9c5ed4ab28059bd606a4f3a657eec0bb96661d42921b5f50a95ad33675b54f83000141ff45f742a876139946a149ab4d9185574b98dc919d2eb6754f8abaa59d18b025637a3aa043b91817739554f4ed2026cf8022dbd83e351ce1fabc272841d2510a010140b4010dd48a617db09926f729e79c33ae0b4e94b79f04a1ae93ede6315eb3669de185a17d2b0ac9ee09fd4c64b678a0b61a0a86fa888a273c8511be83bfd6810f0247304402202b795e4de72646d76eab3f0ab27dfa30b810e856ff3a46c9a702df53bb0d8cc302203ccc4d822edab5f35caddb10af1be93583526ccfbade4b4ead350781e2f8adcd012102f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f90141a3785919a2ce3c4ce26f298c3d51619bc474ae24014bcdd31328cd8cfbab2eff3395fa0a16fe5f486d12f22a9cedded5ae74feb4bbe5351346508c5405bcfee0020141ea0c6ba90763c2d3a296ad82ba45881abb4f426b3f87af162dd24d5109edc1cdd11915095ba47c3a9963dc1e6c432939872bc49212fe34c632cd3ab9fed429c4820141bbc9584a11074e83bc8c6759ec55401f0ae7b03ef290c3139814f545b58a9f8127258000874f44bc46db7646322107d4d86aec8e73b8719a61fff761d75b5dd9810065cd1d"
+
+// testNow is the clock every test passes to Parse.
+var testNow = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
 // genesisCoinbaseHex serialises the coinbase of the Bitcoin genesis block, as
 // shipped in btcd's chaincfg. Its txid equals the genesis merkle root.
@@ -71,7 +75,7 @@ func TestParseKnownTransactions(t *testing.T) {
 			txid:        chaincfg.MainNetParams.GenesisBlock.Header.MerkleRoot.String(),
 			wtxid:       chaincfg.MainNetParams.GenesisBlock.Header.MerkleRoot.String(),
 			version:     1,
-			lockMeaning: "none: the transaction can be mined at any time",
+			lockMeaning: "none, so it can be mined in any block",
 			size:        204,
 			weight:      816,
 			vsize:       204,
@@ -91,7 +95,7 @@ func TestParseKnownTransactions(t *testing.T) {
 			wtxid:       "680f483b2bf6c5dcbf111e69e885ba248a41a5e92070cfb0afec3cfc49a9fabb",
 			version:     1,
 			lockTime:    1170,
-			lockMeaning: "cannot be mined until after block 1170",
+			lockMeaning: "block 1,170 (it can be mined from block 1,171 on; whether the chain has reached that height needs the current block height, which a raw transaction does not include)",
 			segwit:      true,
 			size:        251,
 			weight:      677,
@@ -113,7 +117,7 @@ func TestParseKnownTransactions(t *testing.T) {
 			wtxid:       "4a5d2b15622b0c8e857527a6a1fc3c614cf7991aad19548cae678aa8306becf7",
 			version:     2,
 			lockTime:    500_000_000,
-			lockMeaning: "cannot be mined until after 1985-11-05T00:53:20Z (median time past)",
+			lockMeaning: "5 Nov 1985, 00:53 UTC (already passed, so it does not delay this transaction)",
 			segwit:      true,
 			size:        1139,
 			weight:      2822,
@@ -132,7 +136,7 @@ func TestParseKnownTransactions(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Parse(tc.hex, tc.network)
+			got, err := Parse(tc.hex, tc.network, testNow)
 			if err != nil {
 				t.Fatalf("Parse: %v", err)
 			}
@@ -267,7 +271,7 @@ func TestParseRejectsBadInput(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Parse(tc.input, tc.network)
+			got, err := Parse(tc.input, tc.network, testNow)
 			if err == nil {
 				t.Fatalf("Parse succeeded with %+v, want error", got)
 			}
@@ -279,7 +283,7 @@ func TestParseRejectsBadInput(t *testing.T) {
 }
 
 func TestWriteMentionsKeyFacts(t *testing.T) {
-	s, err := Parse(taprootTx, "regtest")
+	s, err := Parse(taprootTx, "regtest", testNow)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
@@ -289,7 +293,9 @@ func TestWriteMentionsKeyFacts(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
+		"Moves 44.1 BTC from 9 inputs to 2 outputs. Replaceable, segwit.\n\n",
 		"Segwit Bitcoin transaction. Addresses shown for regtest.",
+		"Locktime: 5 Nov 1985, 00:53 UTC (already passed, so it does not delay this transaction).",
 		"TXID: fea03dc5c362e2ebd71f90960803aaa2cdbbc6cd536135f49980afedc19e3552",
 		"Replace-by-fee: signalled",
 		"Inputs: 9.",
@@ -332,5 +338,192 @@ func TestPlural(t *testing.T) {
 		if got := plural(tc.n, "witness item"); got != tc.want {
 			t.Errorf("plural(%d) = %q, want %q", tc.n, got, tc.want)
 		}
+	}
+}
+
+// lockTx builds a transaction with the given locktime and one input per
+// sequence number, enough for lockTime to judge.
+func lockTx(lockTime uint32, sequences ...uint32) *wire.MsgTx {
+	msg := wire.NewMsgTx(2)
+	msg.LockTime = lockTime
+	for _, seq := range sequences {
+		in := wire.NewTxIn(&wire.OutPoint{Index: 0}, nil, nil)
+		in.Sequence = seq
+		msg.AddTxIn(in)
+	}
+	msg.AddTxOut(wire.NewTxOut(1000, []byte{0x51}))
+	return msg
+}
+
+func TestLockTime(t *testing.T) {
+	// The rules come from IsFinalTx in Bitcoin Core
+	// (src/consensus/tx_verify.cpp) and BIP 113: nLockTime 0 is no lock;
+	// if every input has nSequence 0xffffffff the lock is ignored; below
+	// 500,000,000 it is a block height, otherwise a Unix time compared with
+	// the median time past.
+	const final = wire.MaxTxInSequenceNum
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	unix := func(t time.Time) uint32 { return uint32(t.Unix()) }
+
+	tests := []struct {
+		name        string
+		msg         *wire.MsgTx
+		wantStatus  LockStatus
+		wantMeaning string
+	}{
+		{
+			name:        "zero locktime",
+			msg:         lockTx(0, 0),
+			wantStatus:  LockNone,
+			wantMeaning: "none, so it can be mined in any block",
+		},
+		{
+			name:        "zero locktime with final sequences is still none",
+			msg:         lockTx(0, final),
+			wantStatus:  LockNone,
+			wantMeaning: "none, so it can be mined in any block",
+		},
+		{
+			name:        "block height, enforced",
+			msg:         lockTx(1170, final-1),
+			wantStatus:  LockHeight,
+			wantMeaning: "block 1,170 (it can be mined from block 1,171 on; whether the chain has reached that height needs the current block height, which a raw transaction does not include)",
+		},
+		{
+			name:        "highest block height, just below the threshold",
+			msg:         lockTx(499_999_999, 0),
+			wantStatus:  LockHeight,
+			wantMeaning: "block 499,999,999 (it can be mined from block 500,000,000 on; whether the chain has reached that height needs the current block height, which a raw transaction does not include)",
+		},
+		{
+			name:        "block height, every input final so the lock is off",
+			msg:         lockTx(840_000, final, final),
+			wantStatus:  LockDisabled,
+			wantMeaning: "block 840,000 (switched off: every input has sequence 0xffffffff, so it does not delay this transaction)",
+		},
+		{
+			name:        "timestamp at the threshold, long past",
+			msg:         lockTx(500_000_000, 0),
+			wantStatus:  LockPassed,
+			wantMeaning: "5 Nov 1985, 00:53 UTC (already passed, so it does not delay this transaction)",
+		},
+		{
+			name:        "timestamp in the past, every input final so the lock is off",
+			msg:         lockTx(500_000_000, final),
+			wantStatus:  LockDisabled,
+			wantMeaning: "5 Nov 1985, 00:53 UTC (switched off: every input has sequence 0xffffffff, so it does not delay this transaction)",
+		},
+		{
+			name:        "one non-final input is enough to enforce the lock",
+			msg:         lockTx(unix(now.Add(24*time.Hour)), final, 0),
+			wantStatus:  LockPending,
+			wantMeaning: "3 Dec 2026, 12:00 UTC (not yet passed: miners cannot include it until the median time past of recent blocks, about an hour behind the clock, is after this)",
+		},
+		{
+			name:        "timestamp in the future, every input final so the lock is off",
+			msg:         lockTx(unix(now.Add(24*time.Hour)), final),
+			wantStatus:  LockDisabled,
+			wantMeaning: "3 Dec 2026, 12:00 UTC (switched off: every input has sequence 0xffffffff, so it does not delay this transaction)",
+		},
+		{
+			name:        "timestamp one hour ago may still be ahead of median time past",
+			msg:         lockTx(unix(now.Add(-time.Hour)), 0),
+			wantStatus:  LockPending,
+			wantMeaning: "2 Dec 2026, 11:00 UTC (not yet passed: miners cannot include it until the median time past of recent blocks, about an hour behind the clock, is after this)",
+		},
+		{
+			name:        "timestamp two hours ago counts as passed",
+			msg:         lockTx(unix(now.Add(-2*time.Hour)), 0),
+			wantStatus:  LockPassed,
+			wantMeaning: "2 Dec 2026, 10:00 UTC (already passed, so it does not delay this transaction)",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			status, meaning := lockTime(tc.msg, now)
+			if status != tc.wantStatus {
+				t.Errorf("status = %q, want %q", status, tc.wantStatus)
+			}
+			if meaning != tc.wantMeaning {
+				t.Errorf("meaning =\n  %q\nwant\n  %q", meaning, tc.wantMeaning)
+			}
+		})
+	}
+}
+
+func TestHeadline(t *testing.T) {
+	future := uint32(testNow.Add(30 * 24 * time.Hour).Unix())
+	taprootScript, err := hex.DecodeString("5120" + strings.Repeat("ab", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	synthetic := func(build func(*wire.MsgTx)) string {
+		msg := wire.NewMsgTx(2)
+		in := wire.NewTxIn(&wire.OutPoint{Hash: [32]byte{1}, Index: 0}, nil, nil)
+		in.Sequence = wire.MaxTxInSequenceNum
+		msg.AddTxIn(in)
+		msg.AddTxOut(wire.NewTxOut(50_000, []byte{0x51}))
+		build(msg)
+		var buf bytes.Buffer
+		if err := msg.Serialize(&buf); err != nil {
+			t.Fatal(err)
+		}
+		return hex.EncodeToString(buf.Bytes())
+	}
+
+	tests := []struct {
+		name string
+		hex  string
+		want string
+	}{
+		{
+			name: "BIP 341 vector: replaceable segwit, past timestamp lock not mentioned",
+			hex:  taprootTx,
+			want: "Moves 44.1 BTC from 9 inputs to 2 outputs. Replaceable, segwit.",
+		},
+		{
+			name: "BIP 143 vector: height lock is stated, not claimed in force",
+			hex:  p2shP2wpkhTx,
+			want: "Moves 9.999966 BTC from 1 input to 2 outputs. Segwit, locktime at block 1,170.",
+		},
+		{
+			name: "genesis coinbase",
+			hex:  genesisCoinbaseHex(t),
+			want: "Coinbase: pays 50 BTC to 1 output, the block reward claimed by a miner. Legacy.",
+		},
+		{
+			name: "small amount in sats, taproot and OP_RETURN outputs",
+			hex: synthetic(func(m *wire.MsgTx) {
+				m.AddTxOut(wire.NewTxOut(546, taprootScript))
+				m.AddTxOut(wire.NewTxOut(0, []byte{0x6a, 0x02, 0x68, 0x69}))
+			}),
+			want: "Moves 50,546 sats from 1 input to 3 outputs. Legacy, pays to taproot, carries OP_RETURN data.",
+		},
+		{
+			name: "future timestamp lock and a relative timelock",
+			hex: synthetic(func(m *wire.MsgTx) {
+				m.LockTime = future
+				m.TxIn[0].Sequence = 144
+			}),
+			want: "Moves 50,000 sats from 1 input to 1 output. Replaceable, legacy, time-locked until 1 Jan 2027, 12:00 UTC, relative timelock on 1 input.",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := Parse(tc.hex, "mainnet", testNow)
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			got := s.Headline()
+			if got != tc.want {
+				t.Errorf("Headline =\n  %q\nwant\n  %q", got, tc.want)
+			}
+			for _, banned := range []string{"fee", "sender", "from address"} {
+				if strings.Contains(strings.ToLower(got), banned) {
+					t.Errorf("Headline claims %q, which a raw transaction cannot prove: %q", banned, got)
+				}
+			}
+		})
 	}
 }

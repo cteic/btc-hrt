@@ -18,6 +18,8 @@ import (
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/btcsuite/btcd/txscript"
 	"github.com/btcsuite/btcd/wire"
+
+	"github.com/pete-watters/plain/internal/textfmt"
 )
 
 // Errors returned for bad input. Callers can match them with errors.Is.
@@ -58,6 +60,37 @@ const (
 
 	// BIP 68 relative locktimes only apply from transaction version 2.
 	relativeLockTimeMinVersion = 2
+
+	// BIP 113: a timestamp locktime is compared with the median time past
+	// of the previous 11 blocks, which runs about an hour behind the wall
+	// clock. A lock counts as passed only once the clock is this far past
+	// it, so a lock that has only just passed is never called stale.
+	medianTimePastLag = 2 * time.Hour
+)
+
+// LockStatus says whether nLockTime can delay a transaction. The values are
+// stable strings because they cross to JavaScript.
+type LockStatus string
+
+// The locktime cases. See lockTime for the consensus rules behind them.
+const (
+	// LockNone: nLockTime is zero, so there is no lock.
+	LockNone LockStatus = "none"
+
+	// LockDisabled: nLockTime is set, but every input has sequence
+	// 0xffffffff, which switches the lock off.
+	LockDisabled LockStatus = "disabled"
+
+	// LockHeight: a block-height lock. Whether the chain has reached the
+	// height needs the current tip, which a raw transaction does not carry.
+	LockHeight LockStatus = "height"
+
+	// LockPassed: a timestamp lock that is already in the past.
+	LockPassed LockStatus = "passed"
+
+	// LockPending: a timestamp lock in the future, or so recent that the
+	// median time past may not have reached it yet.
+	LockPending LockStatus = "pending"
 )
 
 // Input is one spent output.
@@ -103,8 +136,15 @@ type Summary struct {
 	Version  int32  `json:"version"`
 	LockTime uint32 `json:"locktime"`
 
-	// LockTimeMeaning explains the locktime in words.
+	// LockTimeMeaning explains the locktime in words, relative to the
+	// clock passed to Parse.
 	LockTimeMeaning string `json:"locktime_meaning"`
+
+	// LockTimeStatus is the machine-readable form of LockTimeMeaning.
+	LockTimeStatus LockStatus `json:"locktime_status"`
+
+	// Coinbase is true when the transaction is a block's coinbase.
+	Coinbase bool `json:"coinbase"`
 
 	Segwit bool `json:"segwit"`
 
@@ -134,8 +174,10 @@ func LooksLikeTx(input string) bool {
 }
 
 // Parse decodes a raw transaction from hex. network picks the address
-// encoding for outputs: "mainnet", "testnet", "signet" or "regtest".
-func Parse(input, network string) (*Summary, error) {
+// encoding for outputs: "mainnet", "testnet", "signet" or "regtest". now
+// decides whether a timestamp locktime has passed; it is a parameter so the
+// function stays pure and testable.
+func Parse(input, network string, now time.Time) (*Summary, error) {
 	params, ok := networks[network]
 	if !ok {
 		return nil, fmt.Errorf("%w %q: want mainnet, testnet, signet or regtest", ErrUnknownNetwork, network)
@@ -161,21 +203,24 @@ func Parse(input, network string) (*Summary, error) {
 		return nil, fmt.Errorf("%w: no outputs", ErrInvalidTx)
 	}
 
-	return summarise(&msg, network, params), nil
+	return summarise(&msg, network, params, now), nil
 }
 
-func summarise(msg *wire.MsgTx, network string, params *chaincfg.Params) *Summary {
+func summarise(msg *wire.MsgTx, network string, params *chaincfg.Params, now time.Time) *Summary {
 	size := msg.SerializeSize()
 	stripped := msg.SerializeSizeStripped()
 	weight := stripped*(witnessScaleFactor-1) + size
 
+	status, meaning := lockTime(msg, now)
 	s := &Summary{
 		Network:         network,
 		TxID:            msg.TxHash().String(),
 		WTxID:           msg.WitnessHash().String(),
 		Version:         msg.Version,
 		LockTime:        msg.LockTime,
-		LockTimeMeaning: lockTimeMeaning(msg),
+		LockTimeMeaning: meaning,
+		LockTimeStatus:  status,
+		Coinbase:        isCoinbase(msg),
 		Segwit:          msg.HasWitness(),
 		SizeBytes:       size,
 		StrippedBytes:   stripped,
@@ -185,7 +230,7 @@ func summarise(msg *wire.MsgTx, network string, params *chaincfg.Params) *Summar
 		Outputs:         make([]Output, 0, len(msg.TxOut)),
 	}
 
-	coinbase := isCoinbase(msg)
+	coinbase := s.Coinbase
 	for _, in := range msg.TxIn {
 		input := Input{
 			Outpoint:     in.PreviousOutPoint.String(),
@@ -220,11 +265,28 @@ func isCoinbase(msg *wire.MsgTx) bool {
 	return prev.Index == wire.MaxPrevOutIndex && bytes.Equal(prev.Hash[:], zero[:])
 }
 
-// lockTimeMeaning explains nLockTime. It only takes effect if at least one
-// input has a sequence below 0xffffffff.
-func lockTimeMeaning(msg *wire.MsgTx) string {
+// lockTime explains nLockTime against the caller's clock.
+//
+// The consensus rule is IsFinalTx in Bitcoin Core's
+// src/consensus/tx_verify.cpp:
+//
+//   - nLockTime 0 means no lock.
+//   - If every input has nSequence 0xffffffff (SEQUENCE_FINAL), the lock is
+//     ignored whatever its value.
+//   - Below 500,000,000 (LOCKTIME_THRESHOLD) it is a block height: the
+//     transaction may go in a block whose height is greater than nLockTime.
+//   - At or above it, it is a Unix timestamp: the transaction may go in a
+//     block whose median time past (BIP 113) is greater than nLockTime.
+func lockTime(msg *wire.MsgTx, now time.Time) (LockStatus, string) {
 	if msg.LockTime == 0 {
-		return "none: the transaction can be mined at any time"
+		return LockNone, "none, so it can be mined in any block"
+	}
+
+	isHeight := msg.LockTime < lockTimeThreshold
+	at := time.Unix(int64(msg.LockTime), 0).UTC()
+	value := textfmt.DateTime(at)
+	if isHeight {
+		value = "block " + textfmt.Group(uint64(msg.LockTime))
 	}
 
 	enforced := false
@@ -234,18 +296,18 @@ func lockTimeMeaning(msg *wire.MsgTx) string {
 			break
 		}
 	}
-
-	var meaning string
-	if msg.LockTime < lockTimeThreshold {
-		meaning = fmt.Sprintf("cannot be mined until after block %d", msg.LockTime)
-	} else {
-		at := time.Unix(int64(msg.LockTime), 0).UTC().Format(time.RFC3339)
-		meaning = fmt.Sprintf("cannot be mined until after %s (median time past)", at)
-	}
 	if !enforced {
-		return meaning + ", but every input has sequence 0xffffffff so the lock is ignored"
+		return LockDisabled, value + " (switched off: every input has sequence 0xffffffff, so it does not delay this transaction)"
 	}
-	return meaning
+
+	if isHeight {
+		return LockHeight, fmt.Sprintf("%s (it can be mined from block %s on; whether the chain has reached that height needs the current block height, which a raw transaction does not include)",
+			value, textfmt.Group(uint64(msg.LockTime)+1))
+	}
+	if !now.Before(at.Add(medianTimePastLag)) {
+		return LockPassed, value + " (already passed, so it does not delay this transaction)"
+	}
+	return LockPending, value + " (not yet passed: miners cannot include it until the median time past of recent blocks, about an hour behind the clock, is after this)"
 }
 
 // relativeLock decodes a BIP 68 relative timelock from a sequence number.
@@ -307,9 +369,82 @@ func describeOutput(out *wire.TxOut, params *chaincfg.Params) Output {
 	return o
 }
 
-// Write prints the summary as plain English.
+// Headline is a one-line, plain-English summary of the transaction.
+//
+// It says only what the raw bytes prove: the total of the outputs, the
+// counts, and flags read from the transaction itself. It never states a fee
+// or a sender, because a raw transaction carries neither the values nor the
+// owners of the outputs it spends.
+func (s *Summary) Headline() string {
+	total := textfmt.Amount(uint64(max(s.TotalOutSats, 0)))
+	outputs := textfmt.Plural(len(s.Outputs), "output")
+
+	var lead string
+	if s.Coinbase {
+		lead = fmt.Sprintf("Coinbase: pays %s to %s, the block reward claimed by a miner.", total, outputs)
+	} else {
+		lead = fmt.Sprintf("Moves %s from %s to %s.", total, textfmt.Plural(len(s.Inputs), "input"), outputs)
+	}
+
+	traits := s.traits()
+	if len(traits) == 0 {
+		return lead
+	}
+	return lead + " " + textfmt.Sentence(traits)
+}
+
+// traits lists the flags worth a mention in the headline, most important
+// first.
+func (s *Summary) traits() []string {
+	var traits []string
+	if s.SignalsRBF {
+		traits = append(traits, "replaceable")
+	}
+	if s.Segwit {
+		traits = append(traits, "segwit")
+	} else {
+		traits = append(traits, "legacy")
+	}
+
+	taproot, opReturn, relative := 0, 0, 0
+	for _, out := range s.Outputs {
+		switch out.ScriptType {
+		case scriptTypeNames[txscript.WitnessV1TaprootTy]:
+			taproot++
+		case scriptTypeNames[txscript.NullDataTy]:
+			opReturn++
+		}
+	}
+	for _, in := range s.Inputs {
+		if in.RelativeLock != "" {
+			relative++
+		}
+	}
+	if taproot > 0 {
+		traits = append(traits, "pays to taproot")
+	}
+	if opReturn > 0 {
+		traits = append(traits, "carries OP_RETURN data")
+	}
+
+	switch s.LockTimeStatus {
+	case LockPending:
+		at := time.Unix(int64(s.LockTime), 0)
+		traits = append(traits, "time-locked until "+textfmt.DateTime(at))
+	case LockHeight:
+		traits = append(traits, "locktime at block "+textfmt.Group(uint64(s.LockTime)))
+	}
+	if relative > 0 {
+		traits = append(traits, "relative timelock on "+textfmt.Plural(relative, "input"))
+	}
+	return traits
+}
+
+// Write prints the summary as plain English, headline first.
 func (s *Summary) Write(w io.Writer) error {
 	p := &printer{w: w}
+	p.line("%s", s.Headline())
+	p.line("")
 
 	kind := "Legacy (non-segwit)"
 	if s.Segwit {
@@ -321,7 +456,7 @@ func (s *Summary) Write(w io.Writer) error {
 		p.line("WTXID: %s (differs because it covers the witness data)", s.WTxID)
 	}
 	p.line("Version: %d.", s.Version)
-	p.line("Locktime: %d, %s.", s.LockTime, s.LockTimeMeaning)
+	p.line("Locktime: %s.", s.LockTimeMeaning)
 	p.line("Size: %d bytes, weight %d, virtual size %d vbytes. Fees are paid per vbyte.",
 		s.SizeBytes, s.Weight, s.VSize)
 
