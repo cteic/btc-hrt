@@ -6,7 +6,12 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # The pure core that must stay free of os, net and cgo for WebAssembly.
 CORE := ./explain ./invoice ./tx
 
-.PHONY: all fmt fmt-check vet lint test build vuln wasm-check clean
+# The js/wasm entry point builds only for GOOS=js, so the native vet and lint
+# skip it. They run again for that target below.
+WASM_CMD := ./cmd/plain-wasm
+WASM_OUT := bin/plain.wasm
+
+.PHONY: all fmt fmt-check vet lint test build vuln wasm wasm-check clean
 
 all: fmt-check vet lint test build
 
@@ -19,9 +24,15 @@ fmt-check:
 
 vet:
 	go vet ./...
+	GOOS=js GOARCH=wasm go vet $(WASM_CMD)
 
+# staticcheck is installed for the host first, so GOOS=js changes only what it
+# analyses, not what it is compiled for.
 lint:
 	go run $(STATICCHECK) ./...
+	@mkdir -p bin/tools
+	GOBIN=$(CURDIR)/bin/tools go install $(STATICCHECK)
+	GOOS=js GOARCH=wasm bin/tools/staticcheck $(WASM_CMD)
 
 test:
 	go test -race -count=1 ./...
@@ -31,6 +42,17 @@ build:
 
 vuln:
 	go run $(GOVULNCHECK) ./...
+
+# The browser build that W-plain-web loads. Prints raw, gzip and brotli sizes.
+# brotli is skipped when the tool is not installed.
+wasm:
+	@mkdir -p bin
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $(WASM_OUT) $(WASM_CMD)
+	@raw=$$(wc -c < $(WASM_OUT) | tr -d ' '); gz=$$(gzip -9 -c $(WASM_OUT) | wc -c | tr -d ' '); \
+	if command -v brotli >/dev/null 2>&1; then br=$$(brotli -q 11 -c $(WASM_OUT) | wc -c | tr -d ' '); \
+	else br="n/a (brotli not installed)"; fi; \
+	echo "$(WASM_OUT): $$raw bytes raw, $$gz bytes gzip -9, $$br bytes brotli -q 11"; \
+	echo "built with $$(go env GOVERSION); serve with $$(go env GOROOT)/lib/wasm/wasm_exec.js"
 
 # Compiles the core packages for browser (js/wasm) and WASI targets, then
 # links the CLI for both so the binary size is real. A library package has no
