@@ -32,12 +32,16 @@ build:
 vuln:
 	go run $(GOVULNCHECK) ./...
 
-# Builds the core for browser (js/wasm) and WASI targets and reports size.
+# Compiles the core packages for browser (js/wasm) and WASI targets, then
+# links the CLI for both so the binary size is real. A library package has no
+# binary of its own, so the CLI stands in for "core plus a thin main".
 wasm-check:
 	@mkdir -p bin
-	GOOS=js GOARCH=wasm go build -o bin/core-js.wasm ./explain
-	GOOS=wasip1 GOARCH=wasm go build -o bin/core-wasip1.wasm ./explain
-	@for f in bin/core-js.wasm bin/core-wasip1.wasm; do \
+	GOOS=js GOARCH=wasm go build $(CORE)
+	GOOS=wasip1 GOARCH=wasm go build $(CORE)
+	GOOS=js GOARCH=wasm go build -o bin/plain-js.wasm ./cmd/plain
+	GOOS=wasip1 GOARCH=wasm go build -o bin/plain-wasip1.wasm ./cmd/plain
+	@for f in bin/plain-js.wasm bin/plain-wasip1.wasm; do \
 		raw=$$(wc -c < $$f | tr -d ' '); gz=$$(gzip -9 -c $$f | wc -c | tr -d ' '); \
 		echo "$$f: $$raw bytes raw, $$gz bytes gzipped"; \
 	done
