@@ -345,7 +345,7 @@ func (s *Summary) Write(w io.Writer) error {
 			details = append(details, in.RelativeLock)
 		}
 		if in.WitnessItems > 0 {
-			details = append(details, fmt.Sprintf("%d witness items", in.WitnessItems))
+			details = append(details, plural(in.WitnessItems, "witness item"))
 		}
 		p.line("  %d. spends %s (%s)", i, in.Outpoint, strings.Join(details, ", "))
 	}
@@ -361,6 +361,14 @@ func (s *Summary) Write(w io.Writer) error {
 	p.line("Fee: unknown. A raw transaction does not include the values of the outputs it spends.")
 
 	return p.err
+}
+
+// plural renders a count with a noun, adding "s" unless the count is one.
+func plural(n int, noun string) string {
+	if n == 1 {
+		return fmt.Sprintf("1 %s", noun)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // formatSats shows sats and BTC using integer maths only.

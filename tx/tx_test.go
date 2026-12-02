@@ -318,3 +318,19 @@ func TestFormatSats(t *testing.T) {
 		}
 	}
 }
+
+func TestPlural(t *testing.T) {
+	tests := []struct {
+		n    int
+		want string
+	}{
+		{0, "0 witness items"},
+		{1, "1 witness item"},
+		{2, "2 witness items"},
+	}
+	for _, tc := range tests {
+		if got := plural(tc.n, "witness item"); got != tc.want {
+			t.Errorf("plural(%d) = %q, want %q", tc.n, got, tc.want)
+		}
+	}
+}
