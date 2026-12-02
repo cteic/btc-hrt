@@ -64,9 +64,10 @@ func TestExplainRejectsBadInput(t *testing.T) {
 		{"short hex", "abcd", Options{}, ErrUnrecognised, "too short"},
 		{"prose", "send me some sats", Options{}, ErrUnrecognised, "want a BOLT 11"},
 		{"broken invoice", coffeeInvoice[:len(coffeeInvoice)-1] + "q", Options{Now: now}, invoice.ErrInvalidInvoice, "checksum"},
-		{"truncated tx", segwitTx[:200], Options{}, tx.ErrInvalidTx, ""},
-		{"bad network", segwitTx, Options{Network: "mainet"}, tx.ErrUnknownNetwork, "mainet"},
+		{"truncated tx", segwitTx[:200], Options{Now: now}, tx.ErrInvalidTx, ""},
+		{"bad network", segwitTx, Options{Network: "mainet", Now: now}, tx.ErrUnknownNetwork, "mainet"},
 		{"invoice without Now", coffeeInvoice, Options{}, ErrMissingNow, "Now"},
+		{"transaction without Now", segwitTx, Options{}, ErrMissingNow, "locktime"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -90,8 +91,8 @@ func TestResultMarshalsToJSON(t *testing.T) {
 		input string
 		keys  []string
 	}{
-		{"invoice", coffeeInvoice, []string{`"kind":"invoice"`, `"amount_msat":2500000000`, `"expired":true`, `"description":"coffee beans"`}},
-		{"transaction", segwitTx, []string{`"kind":"transaction"`, `"txid":"ef48d9d0f595052e0f8cdcf825f7a5e50b6a388a81f206f3f4846e5ecd7a0c23"`, `"vsize":170`}},
+		{"invoice", coffeeInvoice, []string{`"kind":"invoice"`, `"headline":"Pay 2,500,000 sats to 03e715...d9ad for \"coffee beans\". Expired 1 Jun 2017."`, `"amount_msat":2500000000`, `"expired":true`, `"description":"coffee beans"`}},
+		{"transaction", segwitTx, []string{`"kind":"transaction"`, `"headline":"Moves 9.999966 BTC from 1 input to 2 outputs. Segwit, locktime at block 1,170."`, `"locktime_status":"height"`, `"txid":"ef48d9d0f595052e0f8cdcf825f7a5e50b6a388a81f206f3f4846e5ecd7a0c23"`, `"vsize":170`}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

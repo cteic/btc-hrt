@@ -118,12 +118,17 @@ func TestExplainInvoiceEnvelope(t *testing.T) {
 func TestExplainTransactionEnvelope(t *testing.T) {
 	t.Parallel()
 	value := successValue(t, Explain(segwitTx, `{"nowUnix": 1, "network": "mainnet"}`))
+	if want := "Moves 9.999966 BTC from 1 input to 2 outputs. Segwit, locktime at block 1,170."; value["headline"] != want {
+		t.Errorf("headline = %#v, want %q", value["headline"], want)
+	}
 	transaction := object(t, value, "transaction")
 	checks := map[string]any{
-		"txid":           "ef48d9d0f595052e0f8cdcf825f7a5e50b6a388a81f206f3f4846e5ecd7a0c23",
-		"total_out_sats": "999996600",
-		"locktime":       float64(1170),
-		"segwit":         true,
+		"txid":            "ef48d9d0f595052e0f8cdcf825f7a5e50b6a388a81f206f3f4846e5ecd7a0c23",
+		"total_out_sats":  "999996600",
+		"locktime":        float64(1170),
+		"locktime_status": "height",
+		"coinbase":        false,
+		"segwit":          true,
 	}
 	for key, want := range checks {
 		if got := transaction[key]; got != want {

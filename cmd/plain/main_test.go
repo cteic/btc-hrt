@@ -25,6 +25,12 @@ func TestRun(t *testing.T) {
 			wantStdout: "Amount: not set. The payer chooses how much to send.",
 		},
 		{
+			name:       "headline comes first",
+			args:       []string{donationInvoice},
+			wantCode:   exitOK,
+			wantStdout: "Pay any amount of sats (the payer chooses) to 03e715...d9ad for \"Please consider supporting this project\". Expired 1 Jun 2017.\n\nLightning invoice on mainnet.",
+		},
+		{
 			name:       "invoice on stdin",
 			stdin:      donationInvoice + "\n",
 			wantCode:   exitOK,
