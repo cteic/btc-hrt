@@ -1,0 +1,6 @@
+/bin/
+*.wasm
+# Disposable test keys and seeds never belong in the repo.
+*.key
+*.seed
+.env
