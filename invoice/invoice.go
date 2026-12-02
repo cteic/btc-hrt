@@ -18,6 +18,8 @@ import (
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/lightningnetwork/lnd/lnwire"
 	"github.com/lightningnetwork/lnd/zpay32"
+
+	"github.com/pete-watters/plain/internal/textfmt"
 )
 
 // Errors returned for bad input. Callers can match them with errors.Is.
@@ -180,9 +182,51 @@ func features(fv *lnwire.FeatureVector) []Feature {
 	return out
 }
 
-// Write prints the summary as plain English.
+// headlineDescriptionRunes caps the description quoted in a headline. The
+// full text stays in the details.
+const headlineDescriptionRunes = 60
+
+// Headline is a one-line, plain-English summary of the invoice, such as:
+//
+//	Pay 250,000 sats to 03e715...d9ad for "1 cup coffee". Expired 1 Jun 2017.
+//
+// Every part comes from a signed invoice field. The payee is the node key
+// that signed it, shortened; the invoice proves nothing about who runs that
+// node, so no name is ever given.
+func (s *Summary) Headline() string {
+	unit := ""
+	if s.Network != "mainnet" {
+		unit = s.Network + " "
+	}
+
+	amount := "any amount of " + unit + "sats (the payer chooses)"
+	if s.AmountMsat != nil {
+		amount = strings.Replace(textfmt.Msat(*s.AmountMsat), "sats", unit+"sats", 1)
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "Pay %s to %s", amount, textfmt.ShortHex(s.Payee))
+	switch {
+	case s.Description != nil && strings.TrimSpace(*s.Description) != "":
+		fmt.Fprintf(&b, " for %s", textfmt.Quote(*s.Description, headlineDescriptionRunes))
+	case s.DescriptionHash != "":
+		b.WriteString(", with the description given only as a hash")
+	}
+	b.WriteString(". ")
+
+	if s.Expired {
+		fmt.Fprintf(&b, "Expired %s.", textfmt.Date(s.ExpiresAt))
+	} else {
+		fmt.Fprintf(&b, "Expires %s.", textfmt.DateTime(s.ExpiresAt))
+	}
+	return b.String()
+}
+
+// Write prints the summary as plain English, headline first.
 func (s *Summary) Write(w io.Writer) error {
 	p := &printer{w: w}
+	p.line("%s", s.Headline())
+	p.line("")
 
 	p.line("Lightning invoice on %s.", s.Network)
 

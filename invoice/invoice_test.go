@@ -382,3 +382,94 @@ func deref[T any](p *T) any {
 	}
 	return *p
 }
+
+func TestHeadline(t *testing.T) {
+	expiresAt := specTimestamp.Add(time.Minute).UTC()
+	base := func(edit func(*Summary)) *Summary {
+		s := &Summary{
+			Network:     "mainnet",
+			AmountMsat:  msat(250_000_000),
+			Description: str("1 cup coffee"),
+			Payee:       specPayee,
+			ExpiresAt:   expiresAt,
+			Expired:     true,
+		}
+		edit(s)
+		return s
+	}
+
+	tests := []struct {
+		name    string
+		summary *Summary
+		want    string
+	}{
+		{
+			name:    "spec coffee invoice, expired",
+			summary: base(func(*Summary) {}),
+			want:    `Pay 250,000 sats to 03e715...d9ad for "1 cup coffee". Expired 1 Jun 2017.`,
+		},
+		{
+			name:    "not yet expired shows the time",
+			summary: base(func(s *Summary) { s.Expired = false }),
+			want:    `Pay 250,000 sats to 03e715...d9ad for "1 cup coffee". Expires 1 Jun 2017, 10:58 UTC.`,
+		},
+		{
+			name:    "no amount",
+			summary: base(func(s *Summary) { s.AmountMsat = nil; s.Description = str("Please consider supporting this project") }),
+			want:    `Pay any amount of sats (the payer chooses) to 03e715...d9ad for "Please consider supporting this project". Expired 1 Jun 2017.`,
+		},
+		{
+			name:    "msat remainder stays exact",
+			summary: base(func(s *Summary) { s.AmountMsat = msat(967_878_534) }),
+			want:    `Pay 967,878.534 sats to 03e715...d9ad for "1 cup coffee". Expired 1 Jun 2017.`,
+		},
+		{
+			name: "testnet with a hashed description",
+			summary: base(func(s *Summary) {
+				s.Network = "testnet"
+				s.AmountMsat = msat(2_000_000_000)
+				s.Description = nil
+				s.DescriptionHash = specDescHash
+			}),
+			want: `Pay 2,000,000 testnet sats to 03e715...d9ad, with the description given only as a hash. Expired 1 Jun 2017.`,
+		},
+		{
+			name:    "empty description is left out",
+			summary: base(func(s *Summary) { s.Description = str("  ") }),
+			want:    `Pay 250,000 sats to 03e715...d9ad. Expired 1 Jun 2017.`,
+		},
+		{
+			name: "long description with a line break is cleaned and cut",
+			summary: base(func(s *Summary) {
+				s.Description = str("Line one\nline two " + strings.Repeat("x", 80))
+			}),
+			want: `Pay 250,000 sats to 03e715...d9ad for "Line one line two ` + strings.Repeat("x", 42) + `...". Expired 1 Jun 2017.`,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.summary.Headline(); got != tc.want {
+				t.Errorf("Headline =\n  %s\nwant\n  %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHeadlineFromSpecVector(t *testing.T) {
+	const coffee = "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vgpfna3rh"
+	s, err := Parse(coffee, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	const want = `Pay 250,000 sats to 03e715...d9ad for "1 cup coffee". Expired 1 Jun 2017.`
+	if got := s.Headline(); got != want {
+		t.Errorf("Headline = %s, want %s", got, want)
+	}
+	var buf bytes.Buffer
+	if err := s.Write(&buf); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if !strings.HasPrefix(buf.String(), want+"\n\n") {
+		t.Errorf("Write does not lead with the headline:\n%s", buf.String())
+	}
+}
