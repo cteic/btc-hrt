@@ -63,9 +63,10 @@ func TestExplainRejectsBadInput(t *testing.T) {
 		{"odd hex", "abc", Options{}, ErrUnrecognised, "even number"},
 		{"short hex", "abcd", Options{}, ErrUnrecognised, "too short"},
 		{"prose", "send me some sats", Options{}, ErrUnrecognised, "want a BOLT 11"},
-		{"broken invoice", coffeeInvoice[:len(coffeeInvoice)-1] + "q", Options{}, invoice.ErrInvalidInvoice, "checksum"},
+		{"broken invoice", coffeeInvoice[:len(coffeeInvoice)-1] + "q", Options{Now: now}, invoice.ErrInvalidInvoice, "checksum"},
 		{"truncated tx", segwitTx[:200], Options{}, tx.ErrInvalidTx, ""},
 		{"bad network", segwitTx, Options{Network: "mainet"}, tx.ErrUnknownNetwork, "mainet"},
+		{"invoice without Now", coffeeInvoice, Options{}, ErrMissingNow, "Now"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

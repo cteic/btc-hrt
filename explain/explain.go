@@ -34,10 +34,14 @@ const DefaultNetwork = "mainnet"
 var (
 	ErrEmptyInput   = errors.New("input is empty")
 	ErrUnrecognised = errors.New("input is not a Lightning invoice or a raw transaction")
+
+	// ErrMissingNow means an invoice was given but Options.Now was not
+	// set, so expiry cannot be judged. This is a caller bug, not bad input.
+	ErrMissingNow = errors.New("options.Now is required to check invoice expiry")
 )
 
-// Options tunes Explain. The zero value is valid apart from Now, which
-// should be set to the current time by the caller.
+// Options tunes Explain. Now must be set for invoices. It is not read from
+// the clock here so that Explain stays a pure function.
 type Options struct {
 	// Network picks the address encoding for transaction outputs:
 	// "mainnet", "testnet", "signet" or "regtest". Empty means mainnet.
@@ -64,6 +68,9 @@ func Explain(input string, opts Options) (*Result, error) {
 
 	switch {
 	case invoice.LooksLikeInvoice(trimmed):
+		if opts.Now.IsZero() {
+			return nil, ErrMissingNow
+		}
 		s, err := invoice.Parse(trimmed, opts.Now)
 		if err != nil {
 			return nil, err
