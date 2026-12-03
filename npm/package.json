@@ -70,7 +70,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@cteic/go-wasm": "^0.1.0"
+    "@cteic/go-wasm": "^1.0.0"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
