@@ -1,0 +1,11 @@
+{
+  "extends": "@cteic/tsconfig/base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["src", "scripts", "*.config.ts", "*.config.js"]
+}

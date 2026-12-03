@@ -1,0 +1,89 @@
+{
+  "name": "@cteic/btc-hrt",
+  "version": "0.0.0",
+  "description": "Human-readable Bitcoin and Lightning: decode BOLT 11 invoices and raw transactions into a plain-English headline and typed data, with a Go WebAssembly core",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cteic/btc-hrt.git",
+    "directory": "npm"
+  },
+  "keywords": [
+    "bitcoin",
+    "lightning",
+    "bolt11",
+    "transaction",
+    "decoder",
+    "webassembly"
+  ],
+  "sideEffects": false,
+  "bin": {
+    "btc-hrt-assets": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./assets": {
+      "types": "./dist/assets.d.ts",
+      "default": "./dist/assets.js"
+    },
+    "./wasm/*": "./wasm/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/test-support",
+    "wasm",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "vendor": "scripts/vendor.sh",
+    "wasm": "node scripts/build-wasm.ts",
+    "size": "node scripts/size.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write . --ignore-path node_modules/@cteic/prettier-config/prettierignore --ignore-path .prettierignore",
+    "format:check": "prettier --check . --ignore-path node_modules/@cteic/prettier-config/prettierignore --ignore-path .prettierignore",
+    "test": "vitest run --coverage",
+    "test:pack": "scripts/pack-test.sh",
+    "policy": "install-policy",
+    "prepack": "node scripts/prepack.ts",
+    "changeset": "changeset"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@11.5.2",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@cteic/go-wasm": "^0.1.0"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.0.3",
+    "@cteic/eslint-config": "1.0.1",
+    "@cteic/install-policy": "1.0.0",
+    "@cteic/prettier-config": "1.0.1",
+    "@cteic/tsconfig": "1.0.1",
+    "@cteic/vitest-config": "1.0.1",
+    "@types/node": "24.19.2",
+    "@vitest/coverage-v8": "5.1.0",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

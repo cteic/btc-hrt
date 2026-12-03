@@ -1,0 +1,22 @@
+# Supply-chain baseline from foundry docs/install-policy.md.
+# pnpm policy (@cteic/install-policy) fails CI when these drift.
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  - '@cteic/*'
+minimumReleaseAgeStrict: true
+strictDepBuilds: true
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+allowBuilds:
+  # esbuild downloads its platform binary in postinstall
+  esbuild: true
+engineStrict: true
+
+# @cteic/go-wasm and @cteic/install-policy are not on npm yet, so local
+# development installs them from tarballs that scripts/vendor.sh packs from a
+# foundry checkout. Overrides stay in this repo: the published package.json
+# keeps the semver range. Delete this block and vendor/ once both packages
+# are published. docs/publishing.md has the order.
+overrides:
+  '@cteic/go-wasm': file:vendor/cteic-go-wasm-0.0.0.tgz
+  '@cteic/install-policy': file:vendor/cteic-install-policy-1.0.0.tgz

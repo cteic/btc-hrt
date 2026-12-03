@@ -1,0 +1,12 @@
+btc-hrt
+Copyright (c) 2026 Pete Watters
+
+The TypeScript in dist/ and src/ is under the MIT licence in LICENSE.
+
+wasm/btc-hrt.wasm is compiled from Go code under the same MIT licence, linked
+with the Go standard library and runtime and with third-party Go modules,
+including btcd (ISC) and lnd (MIT). wasm/wasm_exec.js is the JavaScript glue
+from the Go release that built the module, copyright The Go Authors, under the
+BSD-3-Clause licence. The full text of every one of those licences is in
+wasm/THIRD_PARTY_LICENSES.txt. Keep that file with the module and
+wasm_exec.js when you copy them.

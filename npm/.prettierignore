@@ -1,0 +1,6 @@
+vendor/
+wasm/
+dist/
+coverage/
+pnpm-lock.yaml
+CHANGELOG.md

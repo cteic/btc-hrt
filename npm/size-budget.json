@@ -1,0 +1,8 @@
+{
+  "marginPercent": 2,
+  "baseline": {
+    "rawBytes": 10759793,
+    "gzipBytes": 3221770,
+    "brotliBytes": 2499056
+  }
+}
