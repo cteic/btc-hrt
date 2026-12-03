@@ -17,7 +17,8 @@ const coffeeInvoice = "lnbc25m1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqc
 // From the BIP 143 "P2SH-P2WPKH" example.
 const segwitTx = "01000000000101db6b1b20aa0fd7b23880be2ecbd4a98130974cf4748fb66092ac4d3ceb1a5477010000001716001479091972186c449eb1ded22b78e40d009bdf0089feffffff02b8b4eb0b000000001976a914a457b684d7f0d539a46a45bbc043f35b59d0d96388ac0008af2f000000001976a914fd270b1ee6abcaea97fea7ad0402e8bd8ad6d77c88ac02473044022047ac8e878352d3ebbde1c94ce3a10d057c24175747116f8288e5d794d12d482f0220217f36a485cae903c713331d877c1f64677e3622ad4010726870540656fe9dcb012103ad1d8e89212f0b92c74d23bb710c00662ad1470198ac48c43f7d6f93a2a2687392040000"
 
-var now = time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+// now is the fixed clock the tests pass as Options.Now.
+func now() time.Time { return time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC) }
 
 func TestExplainDetectsKind(t *testing.T) {
 	tests := []struct {
@@ -34,7 +35,7 @@ func TestExplainDetectsKind(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Explain(tc.input, Options{Now: now})
+			got, err := Explain(tc.input, Options{Now: now()})
 			if err != nil {
 				t.Fatalf("Explain: %v", err)
 			}
@@ -63,9 +64,9 @@ func TestExplainRejectsBadInput(t *testing.T) {
 		{"odd hex", "abc", Options{}, ErrUnrecognised, "even number"},
 		{"short hex", "abcd", Options{}, ErrUnrecognised, "too short"},
 		{"prose", "send me some sats", Options{}, ErrUnrecognised, "want a BOLT 11"},
-		{"broken invoice", coffeeInvoice[:len(coffeeInvoice)-1] + "q", Options{Now: now}, invoice.ErrInvalidInvoice, "checksum"},
-		{"truncated tx", segwitTx[:200], Options{Now: now}, tx.ErrInvalidTx, ""},
-		{"bad network", segwitTx, Options{Network: "mainet", Now: now}, tx.ErrUnknownNetwork, "mainet"},
+		{"broken invoice", coffeeInvoice[:len(coffeeInvoice)-1] + "q", Options{Now: now()}, invoice.ErrInvalidInvoice, "checksum"},
+		{"truncated tx", segwitTx[:200], Options{Now: now()}, tx.ErrInvalidTx, ""},
+		{"bad network", segwitTx, Options{Network: "mainet", Now: now()}, tx.ErrUnknownNetwork, "mainet"},
 		{"invoice without Now", coffeeInvoice, Options{}, ErrMissingNow, "Now"},
 		{"transaction without Now", segwitTx, Options{}, ErrMissingNow, "locktime"},
 	}
@@ -96,7 +97,7 @@ func TestResultMarshalsToJSON(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			r, err := Explain(tc.input, Options{Now: now})
+			r, err := Explain(tc.input, Options{Now: now()})
 			if err != nil {
 				t.Fatalf("Explain: %v", err)
 			}

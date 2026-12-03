@@ -68,31 +68,48 @@ func isAmountKey(key string) bool {
 	}
 }
 
+// Codes lists every code CodeFor can return, in a stable order. The npm
+// package's error-code union is checked against it.
+func Codes() []Code {
+	return []Code{
+		CodeEmptyInput, CodeUnrecognised, CodeMissingNow, CodeInvalidInvoice,
+		CodeUnknownNetwork, CodeNotHex, CodeInvalidTx, CodeBadArgument,
+		CodeOutOfRange, CodeInternal,
+	}
+}
+
+// codeMatch pairs a code with the sentinel errors that map to it.
+type codeMatch struct {
+	code    Code
+	targets []error
+}
+
+// codeMatches is the table CodeFor walks, first match wins.
+func codeMatches() []codeMatch {
+	return []codeMatch{
+		{CodeEmptyInput, []error{explain.ErrEmptyInput}},
+		{CodeUnrecognised, []error{explain.ErrUnrecognised}},
+		{CodeMissingNow, []error{explain.ErrMissingNow}},
+		{CodeInvalidInvoice, []error{invoice.ErrInvalidInvoice}},
+		{CodeUnknownNetwork, []error{invoice.ErrUnknownNetwork, tx.ErrUnknownNetwork}},
+		{CodeNotHex, []error{tx.ErrNotHex}},
+		{CodeInvalidTx, []error{tx.ErrInvalidTx}},
+		{CodeBadArgument, []error{ErrBadArgument}},
+		{CodeOutOfRange, []error{ErrOutOfRange}},
+	}
+}
+
 // CodeFor maps an error from explain or this package to its stable code.
 // An error it does not know maps to CodeInternal.
 func CodeFor(err error) Code {
-	switch {
-	case errors.Is(err, explain.ErrEmptyInput):
-		return CodeEmptyInput
-	case errors.Is(err, explain.ErrUnrecognised):
-		return CodeUnrecognised
-	case errors.Is(err, explain.ErrMissingNow):
-		return CodeMissingNow
-	case errors.Is(err, invoice.ErrInvalidInvoice):
-		return CodeInvalidInvoice
-	case errors.Is(err, invoice.ErrUnknownNetwork), errors.Is(err, tx.ErrUnknownNetwork):
-		return CodeUnknownNetwork
-	case errors.Is(err, tx.ErrNotHex):
-		return CodeNotHex
-	case errors.Is(err, tx.ErrInvalidTx):
-		return CodeInvalidTx
-	case errors.Is(err, ErrBadArgument):
-		return CodeBadArgument
-	case errors.Is(err, ErrOutOfRange):
-		return CodeOutOfRange
-	default:
-		return CodeInternal
+	for _, match := range codeMatches() {
+		for _, target := range match.targets {
+			if errors.Is(err, target) {
+				return match.code
+			}
+		}
 	}
+	return CodeInternal
 }
 
 // rawOptions is the JSON shape of the options object. Pointers tell a
@@ -105,7 +122,7 @@ type rawOptions struct {
 // ParseOptions validates the JSON text of the options object JavaScript
 // passed. nowUnix, whole seconds since the Unix epoch, is required: the
 // caller owns the clock, so explain never reads it. network is optional.
-// Unknown fields are refused, so a typo such as "netwrok" fails loudly.
+// Unknown fields are refused, so a typo such as "netwrk" fails loudly.
 // encoding/json matches field names without regard to case, so "nowunix"
 // is still read as nowUnix.
 func ParseOptions(text string) (explain.Options, error) {
@@ -164,7 +181,7 @@ func Encode(result *explain.Result) (map[string]any, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var tree map[string]any
-	if err := decoder.Decode(&tree); err != nil {
+	if err = decoder.Decode(&tree); err != nil {
 		return nil, fmt.Errorf("decode result: %w", err)
 	}
 	converted, err := convert(tree, "")

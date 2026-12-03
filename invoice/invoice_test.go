@@ -20,11 +20,8 @@ const (
 	specDescHash    = "3925b6f67e2c340036ed12093dd44e0368df1b6ea26c53dbe4811f58fd5db8c1"
 )
 
-var specTimestamp = time.Unix(1496314658, 0)
-
-func msat(v uint64) *uint64 { return &v }
-
-func str(s string) *string { return &s }
+// specTimestamp is the creation time shared by the BOLT 11 test vectors.
+func specTimestamp() time.Time { return time.Unix(1496314658, 0) }
 
 func TestParseValidSpecVectors(t *testing.T) {
 	tests := []struct {
@@ -45,9 +42,9 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "donation of any amount",
 			invoice:     "lnbc1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdpl2pkx2ctnv5sxxmmwwd5kgetjypeh2ursdae8g6twvus8g6rfwvs8qun0dfjkxaq9qrsgq357wnc5r2ueh7ck6q93dj32dlqnls087fxdwk8qakdyafkq3yap9us6v52vjjsrvywa6rt52cm9r9zqt8r2t7mlcwspyetp5h2tztugp9lfyql",
 			network:     "mainnet",
-			description: str("Please consider supporting this project"),
+			description: new("Please consider supporting this project"),
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			featureBits: []int{8, 14},
 		},
@@ -55,10 +52,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "cup of coffee within one minute",
 			invoice:     "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vgpfna3rh",
 			network:     "mainnet",
-			amountMsat:  msat(250_000_000),
-			description: str("1 cup coffee"),
+			amountMsat:  new(uint64(250_000_000)),
+			description: new("1 cup coffee"),
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Minute,
 			featureBits: []int{8, 14},
 		},
@@ -66,10 +63,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "UTF-8 description",
 			invoice:     "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdpquwpc4curk03c9wlrswe78q4eyqc7d8d0xqzpu9qrsgqhtjpauu9ur7fw2thcl4y9vfvh4m9wlfyz2gem29g5ghe2aak2pm3ps8fdhtceqsaagty2vph7utlgj48u0ged6a337aewvraedendscp573dxr",
 			network:     "mainnet",
-			amountMsat:  msat(250_000_000),
-			description: str("ナンセンス 1杯"),
+			amountMsat:  new(uint64(250_000_000)),
+			description: new("ナンセンス 1杯"),
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Minute,
 			featureBits: []int{8, 14},
 		},
@@ -77,10 +74,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "hashed description",
 			invoice:     "lnbc20m1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqhp58yjmdan79s6qqdhdzgynm4zwqd5d7xmw5fk98klysy043l2ahrqs9qrsgq7ea976txfraylvgzuxs8kgcw23ezlrszfnh8r6qtfpr6cxga50aj6txm9rxrydzd06dfeawfk6swupvz4erwnyutnjq7x39ymw6j38gp7ynn44",
 			network:     "mainnet",
-			amountMsat:  msat(2_000_000_000),
+			amountMsat:  new(uint64(2_000_000_000)),
 			descHash:    specDescHash,
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			featureBits: []int{8, 14},
 		},
@@ -88,10 +85,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "testnet with P2PKH fallback",
 			invoice:     "lntb20m1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygshp58yjmdan79s6qqdhdzgynm4zwqd5d7xmw5fk98klysy043l2ahrqspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqfpp3x9et2e20v6pu37c5d9vax37wxq72un989qrsgqdj545axuxtnfemtpwkc45hx9d2ft7x04mt8q7y6t0k2dge9e7h8kpy9p34ytyslj3yu569aalz2xdk8xkd7ltxqld94u8h2esmsmacgpghe9k8",
 			network:     "testnet",
-			amountMsat:  msat(2_000_000_000),
+			amountMsat:  new(uint64(2_000_000_000)),
 			descHash:    specDescHash,
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			fallback:    "mk2QpYatsKicvFVuTAQLBryyccRXMUaGHP",
 			featureBits: []int{8, 14},
@@ -100,10 +97,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "mainnet with route hints and fallback",
 			invoice:     "lnbc20m1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqhp58yjmdan79s6qqdhdzgynm4zwqd5d7xmw5fk98klysy043l2ahrqsfpp3qjmp7lwpagxun9pygexvgpjdc4jdj85fr9yq20q82gphp2nflc7jtzrcazrra7wwgzxqc8u7754cdlpfrmccae92qgzqvzq2ps8pqqqqqqpqqqqq9qqqvpeuqafqxu92d8lr6fvg0r5gv0heeeqgcrqlnm6jhphu9y00rrhy4grqszsvpcgpy9qqqqqqgqqqqq7qqzq9qrsgqdfjcdk6w3ak5pca9hwfwfh63zrrz06wwfya0ydlzpgzxkn5xagsqz7x9j4jwe7yj7vaf2k9lqsdk45kts2fd0fkr28am0u4w95tt2nsq76cqw0",
 			network:     "mainnet",
-			amountMsat:  msat(2_000_000_000),
+			amountMsat:  new(uint64(2_000_000_000)),
 			descHash:    specDescHash,
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			fallback:    "1RustyRX2oai4EYYDpQGWvEL62BBGqN9T",
 			routeHints:  1,
@@ -113,10 +110,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "mainnet with P2TR fallback",
 			invoice:     "lnbc20m1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqhp58yjmdan79s6qqdhdzgynm4zwqd5d7xmw5fk98klysy043l2ahrqsfp4pptdvg0d2nj99568qn6ssdy4cygnwuxgw2ukmnwgwz7jpqjz2kszs9qrsgqy606dznq28exnydt2r4c29y56xjtn3sk4mhgjtl4pg2y4ar3249rq4ajlmj9jy8zvlzw7cr8mggqzm842xfr0v72rswzq9xvr4hknfsqwmn6xd",
 			network:     "mainnet",
-			amountMsat:  msat(2_000_000_000),
+			amountMsat:  new(uint64(2_000_000_000)),
 			descHash:    specDescHash,
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			fallback:    "bc1pptdvg0d2nj99568qn6ssdy4cygnwuxgw2ukmnwgwz7jpqjz2kszse2s3lm",
 			featureBits: []int{8, 14},
@@ -125,8 +122,8 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "amount in pico-BTC, one week expiry",
 			invoice:     "lnbc9678785340p1pwmna7lpp5gc3xfm08u9qy06djf8dfflhugl6p7lgza6dsjxq454gxhj9t7a0sd8dgfkx7cmtwd68yetpd5s9xar0wfjn5gpc8qhrsdfq24f5ggrxdaezqsnvda3kkum5wfjkzmfqf3jkgem9wgsyuctwdus9xgrcyqcjcgpzgfskx6eqf9hzqnteypzxz7fzypfhg6trddjhygrcyqezcgpzfysywmm5ypxxjemgw3hxjmn8yptk7untd9hxwg3q2d6xjcmtv4ezq7pqxgsxzmnyyqcjqmt0wfjjq6t5v4khxsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygsxqyjw5qcqp2rzjq0gxwkzc8w6323m55m4jyxcjwmy7stt9hwkwe2qxmy8zpsgg7jcuwz87fcqqeuqqqyqqqqlgqqqqn3qq9q9qrsgqrvgkpnmps664wgkp43l22qsgdw4ve24aca4nymnxddlnp8vh9v2sdxlu5ywdxefsfvm0fq3sesf08uf6q9a2ke0hc9j6z6wlxg5z5kqpu2v9wz",
 			network:     "mainnet",
-			amountMsat:  msat(967_878_534),
-			description: str("Blockstream Store: 88.85 USD for Blockstream Ledger Nano S x 1, \"Back In My Day\" Sticker x 2, \"I Got Lightning Working\" Sticker x 2 and 1 more items"),
+			amountMsat:  new(uint64(967_878_534)),
+			description: new("Blockstream Store: 88.85 USD for Blockstream Ledger Nano S x 1, \"Back In My Day\" Sticker x 2, \"I Got Lightning Working\" Sticker x 2 and 1 more items"),
 			paymentHash: "462264ede7e14047e9b249da94fefc47f41f7d02ee9b091815a5506bc8abf75f",
 			createdAt:   time.Unix(1572468703, 0),
 			expiry:      7 * 24 * time.Hour,
@@ -137,10 +134,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "features 8, 14 and 99",
 			invoice:     "lnbc25m1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5vdhkven9v5sxyetpdeessp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygs9q5sqqqqqqqqqqqqqqqqsgq2a25dxl5hrntdtn6zvydt7d66hyzsyhqs4wdynavys42xgl6sgx9c4g7me86a27t07mdtfry458rtjr0v92cnmswpsjscgt2vcse3sgpz3uapa",
 			network:     "mainnet",
-			amountMsat:  msat(2_500_000_000),
-			description: str("coffee beans"),
+			amountMsat:  new(uint64(2_500_000_000)),
+			description: new("coffee beans"),
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			featureBits: []int{8, 14, 99},
 		},
@@ -148,10 +145,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "all upper case",
 			invoice:     "LNBC25M1PVJLUEZPP5QQQSYQCYQ5RQWZQFQQQSYQCYQ5RQWZQFQQQSYQCYQ5RQWZQFQYPQDQ5VDHKVEN9V5SXYETPDEESSP5ZYG3ZYG3ZYG3ZYG3ZYG3ZYG3ZYG3ZYG3ZYG3ZYG3ZYG3ZYG3ZYGS9Q5SQQQQQQQQQQQQQQQQSGQ2A25DXL5HRNTDTN6ZVYDT7D66HYZSYHQS4WDYNAVYS42XGL6SGX9C4G7ME86A27T07MDTFRY458RTJR0V92CNMSWPSJSCGT2VCSE3SGPZ3UAPA",
 			network:     "mainnet",
-			amountMsat:  msat(2_500_000_000),
-			description: str("coffee beans"),
+			amountMsat:  new(uint64(2_500_000_000)),
+			description: new("coffee beans"),
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			featureBits: []int{8, 14, 99},
 		},
@@ -159,10 +156,10 @@ func TestParseValidSpecVectors(t *testing.T) {
 			name:        "lightning: URI prefix",
 			invoice:     "lightning:lnbc25m1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5vdhkven9v5sxyetpdeessp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygs9q5sqqqqqqqqqqqqqqqqsgq2a25dxl5hrntdtn6zvydt7d66hyzsyhqs4wdynavys42xgl6sgx9c4g7me86a27t07mdtfry458rtjr0v92cnmswpsjscgt2vcse3sgpz3uapa",
 			network:     "mainnet",
-			amountMsat:  msat(2_500_000_000),
-			description: str("coffee beans"),
+			amountMsat:  new(uint64(2_500_000_000)),
+			description: new("coffee beans"),
 			paymentHash: specPaymentHash,
-			createdAt:   specTimestamp,
+			createdAt:   specTimestamp(),
 			expiry:      time.Hour,
 			featureBits: []int{8, 14, 99},
 		},
@@ -326,8 +323,8 @@ func TestParseExpiredRelativeToNow(t *testing.T) {
 		wantExpired bool
 		wantLine    string
 	}{
-		{"one second after creation", specTimestamp.Add(time.Second), false, "valid until 2017-06-01T10:58:38Z"},
-		{"exactly at expiry", specTimestamp.Add(time.Minute), true, "expired at 2017-06-01T10:58:38Z"},
+		{"one second after creation", specTimestamp().Add(time.Second), false, "valid until 2017-06-01T10:58:38Z"},
+		{"exactly at expiry", specTimestamp().Add(time.Minute), true, "expired at 2017-06-01T10:58:38Z"},
 		{"years later", time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC), true, "Do not pay it"},
 	}
 	for _, tc := range tests {
@@ -384,12 +381,12 @@ func deref[T any](p *T) any {
 }
 
 func TestHeadline(t *testing.T) {
-	expiresAt := specTimestamp.Add(time.Minute).UTC()
+	expiresAt := specTimestamp().Add(time.Minute).UTC()
 	base := func(edit func(*Summary)) *Summary {
 		s := &Summary{
 			Network:     "mainnet",
-			AmountMsat:  msat(250_000_000),
-			Description: str("1 cup coffee"),
+			AmountMsat:  new(uint64(250_000_000)),
+			Description: new("1 cup coffee"),
 			Payee:       specPayee,
 			ExpiresAt:   expiresAt,
 			Expired:     true,
@@ -415,19 +412,19 @@ func TestHeadline(t *testing.T) {
 		},
 		{
 			name:    "no amount",
-			summary: base(func(s *Summary) { s.AmountMsat = nil; s.Description = str("Please consider supporting this project") }),
+			summary: base(func(s *Summary) { s.AmountMsat = nil; s.Description = new("Please consider supporting this project") }),
 			want:    `Pay any amount of sats (the payer chooses) to 03e715...d9ad for "Please consider supporting this project". Expired 1 Jun 2017.`,
 		},
 		{
 			name:    "msat remainder stays exact",
-			summary: base(func(s *Summary) { s.AmountMsat = msat(967_878_534) }),
+			summary: base(func(s *Summary) { s.AmountMsat = new(uint64(967_878_534)) }),
 			want:    `Pay 967,878.534 sats to 03e715...d9ad for "1 cup coffee". Expired 1 Jun 2017.`,
 		},
 		{
 			name: "testnet with a hashed description",
 			summary: base(func(s *Summary) {
 				s.Network = "testnet"
-				s.AmountMsat = msat(2_000_000_000)
+				s.AmountMsat = new(uint64(2_000_000_000))
 				s.Description = nil
 				s.DescriptionHash = specDescHash
 			}),
@@ -435,13 +432,13 @@ func TestHeadline(t *testing.T) {
 		},
 		{
 			name:    "empty description is left out",
-			summary: base(func(s *Summary) { s.Description = str("  ") }),
+			summary: base(func(s *Summary) { s.Description = new("  ") }),
 			want:    `Pay 250,000 sats to 03e715...d9ad. Expired 1 Jun 2017.`,
 		},
 		{
 			name: "long description with a line break is cleaned and cut",
 			summary: base(func(s *Summary) {
-				s.Description = str("Line one\nline two " + strings.Repeat("x", 80))
+				s.Description = new("Line one\nline two " + strings.Repeat("x", 80))
 			}),
 			want: `Pay 250,000 sats to 03e715...d9ad for "Line one line two ` + strings.Repeat("x", 42) + `...". Expired 1 Jun 2017.`,
 		},

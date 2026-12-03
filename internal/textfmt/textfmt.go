@@ -30,7 +30,7 @@ func Group(n uint64) string {
 func GroupSigned(n int64) string {
 	if n < 0 {
 		// -n overflows for math.MinInt64, so go through uint64.
-		return "-" + Group(uint64(-(n+1))+1)
+		return "-" + Group(uint64(-(n+1))+1) //nolint:gosec // n < 0, so -(n+1) is in [0, MaxInt64]
 	}
 	return Group(uint64(n))
 }
@@ -95,8 +95,8 @@ func DateTime(t time.Time) string {
 
 // Quote prepares text from an invoice for a headline: control characters
 // and line breaks become spaces, runs of spaces collapse, and text longer
-// than max runes is cut with "...". The result is wrapped in double quotes.
-func Quote(s string, max int) string {
+// than limit runes is cut with "...". The result is wrapped in double quotes.
+func Quote(s string, limit int) string {
 	cleaned := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.IsSpace(r) {
 			return ' '
@@ -105,8 +105,8 @@ func Quote(s string, max int) string {
 	}, s)
 	cleaned = strings.Join(strings.Fields(cleaned), " ")
 	runes := []rune(cleaned)
-	if len(runes) > max {
-		cleaned = strings.TrimRight(string(runes[:max]), " ") + "..."
+	if len(runes) > limit {
+		cleaned = strings.TrimRight(string(runes[:limit]), " ") + "..."
 	}
 	return `"` + cleaned + `"`
 }

@@ -1,0 +1,176 @@
+# cteic Go lint baseline for golangci-lint v2. docs/go-baseline.md explains it.
+# Copy this file to .golangci.yml at the root of a Go module. go-policy
+# (go/cmd/go-policy) fails CI when a copy drifts from it.
+#
+# A repo may enable more linters. It may not disable or drop one listed here.
+version: '2'
+
+run:
+  # CI must not edit go.mod or go.sum behind the reviewer's back.
+  modules-download-mode: readonly
+
+linters:
+  # Start from nothing, so a golangci-lint upgrade never turns on a linter
+  # nobody chose.
+  default: none
+  enable:
+    # The five default linters: unchecked errors, vet, dead stores,
+    # staticcheck and unused code.
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    # Errors: compare with errors.Is and errors.As, wrap with %w.
+    - errorlint
+    # Errors: a function that checks err != nil and then returns nil.
+    - nilerr
+    - nilnesserr
+    # Errors: sentinels are ErrX, types are XError.
+    - errname
+    # The Go form of "no as": an unchecked type assertion panics.
+    - forcetypeassert
+    # The Go form of an exhaustive union: every case of a const set.
+    - exhaustive
+    # No package state and no init side effects.
+    - gochecknoglobals
+    - gochecknoinits
+    # Context: pass the caller's context down, never context.Background.
+    - contextcheck
+    - noctx
+    # HTTP response bodies are closed.
+    - bodyclose
+    # Security: file permissions, path traversal, weak crypto, integer overflow.
+    - gosec
+    # Function size and branching, the Go form of the ESLint size limits.
+    - funlen
+    - cyclop
+    - nestif
+    # Style and exported doc comments.
+    - revive
+    - misspell
+    - predeclared
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - modernize
+    # Tests: helpers call t.Helper, tests use t.Context and t.TempDir.
+    - thelper
+    - usetesting
+    # go.mod: no local replace directives, no retract misuse.
+    - gomoddirectives
+    # A //nolint names the linter and says why.
+    - nolintlint
+    # Google Go Style Guide checks the linters above leave to review. Each
+    # line names the section of https://google.github.io/styleguide/go/ it
+    # enforces.
+    # decisions#comment-sentences: a doc comment is a sentence and ends with
+    # a full stop.
+    - godot
+    # decisions#in-band-errors: no `return nil, nil` that leaves the caller to
+    # guess whether a nil value means "not found".
+    - nilnil
+    # decisions#contexts: a context is passed to each call, never stored in a
+    # struct.
+    - containedctx
+    # decisions#receiver-type: one receiver kind, value or pointer, per type.
+    - recvcheck
+    # decisions#use-package-testing and decisions#equality-comparison-and-diffs:
+    # no assertion helpers and no reflect.DeepEqual in tests. Settings below.
+    - forbidigo
+    # Tests: a parallel test runs its subtests in parallel too.
+    - tparallel
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    govet:
+      enable-all: true
+      disable:
+        # Struct field order for padding. Readability wins over bytes here.
+        - fieldalignment
+    exhaustive:
+      default-signifies-exhaustive: false
+    funlen:
+      lines: 50
+      statements: 40
+      ignore-comments: true
+    cyclop:
+      max-complexity: 10
+    nestif:
+      min-complexity: 4
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    gomoddirectives:
+      replace-local: false
+    staticcheck:
+      # The default turns off the ST style checks this guide enforces:
+      # ST1003 initialisms (decisions#initialisms), ST1016 receiver names
+      # (decisions#receiver-names), ST1020 to ST1022 doc comment form
+      # (decisions#doc-comments) and ST1000 package comments.
+      checks: ['all']
+    forbidigo:
+      forbid:
+        - pattern: '^reflect\.DeepEqual$'
+          msg: 'compare with ==, slices.Equal or cmp.Diff (decisions#equality-comparison-and-diffs). Production code that compares decoded values says why in a //nolint'
+        - pattern: '^(assert|require)\.'
+          msg: 'no assertion library: compare in the Test function and report Func(input) = got, want want (decisions#assertion-libraries)'
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: errorf
+        - name: receiver-naming
+        - name: var-naming
+        - name: indent-error-flow
+        - name: unexported-return
+        - name: blank-imports
+        - name: dot-imports
+        - name: unused-parameter
+        - name: redefines-builtin-id
+        # decisions#use-any.
+        - name: use-any
+        # decisions#import-renaming: no alias that repeats the package name.
+        - name: redundant-import-alias
+        # best-practices#shadowing: a variable named after an imported package
+        # hides the package.
+        - name: import-shadowing
+        # decisions#indent-error-flow: no else after a return.
+        - name: superfluous-else
+        # best-practices#declaring-variables-with-zero-values.
+        - name: var-declaration
+        - name: increment-decrement
+        # decisions#dont-panic and best-practices#program-checks-and-panics:
+        # only main or init calls os.Exit or log.Fatal.
+        - name: deep-exit
+        # decisions#named-result-parameters: two results of one type get names.
+        - name: confusing-results
+        - name: modifies-value-receiver
+        - name: time-naming
+
+  exclusions:
+    rules:
+      # Table-driven tests are long by design.
+      - path: _test\.go
+        linters:
+          - funlen
+          - cyclop
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      # decisions#import-grouping puts the standard library first, then
+      # everything else. This also keeps cteic modules in a group of their
+      # own, below third-party modules, so a reader sees which code we own.
+      local-prefixes:
+        - github.com/cteic

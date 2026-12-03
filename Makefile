@@ -1,6 +1,6 @@
 # Tool versions are pinned. `go run pkg@version` fetches and caches the exact
 # version, so no global install is needed.
-STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
+GOLANGCI_LINT := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 # The pure core that must stay free of os, net and cgo for WebAssembly.
@@ -26,13 +26,17 @@ vet:
 	go vet ./...
 	GOOS=js GOARCH=wasm go vet $(WASM_CMD)
 
-# staticcheck is installed for the host first, so GOOS=js changes only what it
-# analyses, not what it is compiled for.
-lint:
-	go run $(STATICCHECK) ./...
+# golangci-lint runs the foundry Go baseline in .golangci.yml, which includes
+# staticcheck. It is installed for the host first, so GOOS=js changes only
+# what it analyses, not what it is compiled for.
+lint: bin/tools/golangci-lint
+	bin/tools/golangci-lint run ./...
+	GOOS=js GOARCH=wasm bin/tools/golangci-lint run $(WASM_CMD)
+	bin/tools/golangci-lint fmt --diff ./...
+
+bin/tools/golangci-lint:
 	@mkdir -p bin/tools
-	GOBIN=$(CURDIR)/bin/tools go install $(STATICCHECK)
-	GOOS=js GOARCH=wasm bin/tools/staticcheck $(WASM_CMD)
+	GOBIN=$(CURDIR)/bin/tools go install $(GOLANGCI_LINT)
 
 test:
 	go test -race -count=1 ./...

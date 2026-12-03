@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 	"time"
 
@@ -66,7 +65,7 @@ func TestParseOptions(t *testing.T) {
 		{name: "now beyond safe integer", text: `{"nowUnix": 9007199254740992}`, wantErr: true},
 		{name: "now as string", text: `{"nowUnix": "1700000000"}`, wantErr: true},
 		{name: "network as number", text: `{"nowUnix": 1, "network": 3}`, wantErr: true},
-		{name: "unknown field", text: `{"nowUnix": 1, "netwrok": "regtest"}`, wantErr: true},
+		{name: "unknown field", text: `{"nowUnix": 1, "netwrok": "regtest"}`, wantErr: true}, //nolint:misspell // the misspelling is the case under test
 		{name: "not an object", text: `[1]`, wantErr: true},
 		{name: "null", text: `null`, wantErr: true},
 		{name: "empty text", text: ``, wantErr: true},
@@ -208,9 +207,8 @@ func TestConvertNumbers(t *testing.T) {
 			if err != nil {
 				t.Fatalf("convert error = %v", err)
 			}
-			want := map[string]any{"outer": []any{map[string]any{test.key: test.want}}}
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("convert = %#v, want %#v", got, want)
+			if leaf := leafOf(t, got, test.key); leaf != test.want {
+				t.Errorf("convert(%s: %s) = %#v, want %#v", test.key, test.number, leaf, test.want)
 			}
 		})
 	}
@@ -244,4 +242,19 @@ func object(t *testing.T, parent map[string]any, key string) map[string]any {
 		t.Fatalf("%s = %#v, want an object", key, parent[key])
 	}
 	return child
+}
+
+// leafOf digs the converted value back out of the {"outer": [{key: value}]}
+// tree TestConvertNumbers builds.
+func leafOf(t *testing.T, tree any, key string) any {
+	t.Helper()
+	root, ok := tree.(map[string]any)
+	if !ok {
+		t.Fatalf("convert returned %#v, want an object", tree)
+	}
+	outer, ok := root["outer"].([]any)
+	if !ok || len(outer) != 1 {
+		t.Fatalf("outer = %#v, want one item", root["outer"])
+	}
+	return object(t, map[string]any{"item": outer[0]}, "item")[key]
 }

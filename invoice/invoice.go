@@ -42,11 +42,13 @@ type network struct {
 // networks is ordered so that longer prefixes are tried first. "lnbcrt" must
 // be checked before "lnbc", and "lntbs" before "lntb", or the shorter prefix
 // would win and the amount would be mis-parsed.
-var networks = []network{
-	{prefix: "lnbcrt", name: "regtest", params: &chaincfg.RegressionNetParams},
-	{prefix: "lntbs", name: "signet", params: &chaincfg.SigNetParams},
-	{prefix: "lntb", name: "testnet", params: &chaincfg.TestNet3Params},
-	{prefix: "lnbc", name: "mainnet", params: &chaincfg.MainNetParams},
+func networks() []network {
+	return []network{
+		{prefix: "lnbcrt", name: "regtest", params: &chaincfg.RegressionNetParams},
+		{prefix: "lntbs", name: "signet", params: &chaincfg.SigNetParams},
+		{prefix: "lntb", name: "testnet", params: &chaincfg.TestNet3Params},
+		{prefix: "lnbc", name: "mainnet", params: &chaincfg.MainNetParams},
+	}
 }
 
 // Feature is one feature bit the payee signalled.
@@ -96,7 +98,7 @@ func LooksLikeInvoice(input string) bool {
 // all-uppercase invoice, so the comparison is case-insensitive.
 func networkFor(input string) (network, bool) {
 	lower := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(input), "lightning:"))
-	for _, n := range networks {
+	for _, n := range networks() {
 		if strings.HasPrefix(lower, n.prefix) {
 			return n, true
 		}
@@ -229,7 +231,20 @@ func (s *Summary) Write(w io.Writer) error {
 	p.line("")
 
 	p.line("Lightning invoice on %s.", s.Network)
+	s.writeWhat(p)
 
+	p.line("Payment hash: %s.", s.PaymentHash)
+	p.line("Payee node: %s.", s.Payee)
+	s.writeExpiry(p)
+	p.line("Final hop time lock: at least %d blocks.", s.MinFinalCLTVDelta)
+	s.writeRouting(p)
+	s.writeFeatures(p)
+
+	return p.err
+}
+
+// writeWhat prints the amount and the description.
+func (s *Summary) writeWhat(p *printer) {
 	if s.AmountMsat == nil {
 		p.line("Amount: not set. The payer chooses how much to send.")
 	} else {
@@ -244,10 +259,11 @@ func (s *Summary) Write(w io.Writer) error {
 	case s.DescriptionHash != "":
 		p.line("Description: not included. Only its SHA-256 hash is: %s.", s.DescriptionHash)
 	}
+}
 
-	p.line("Payment hash: %s.", s.PaymentHash)
-	p.line("Payee node: %s.", s.Payee)
-
+// writeExpiry prints when the invoice was made and when it stops being
+// payable.
+func (s *Summary) writeExpiry(p *printer) {
 	p.line("Created: %s.", s.CreatedAt.Format(time.RFC3339))
 	expiry := time.Duration(s.ExpirySeconds) * time.Second
 	expires := s.ExpiresAt.Format(time.RFC3339)
@@ -256,9 +272,10 @@ func (s *Summary) Write(w io.Writer) error {
 	} else {
 		p.line("Expiry: %s after creation, so it is valid until %s.", expiry, expires)
 	}
+}
 
-	p.line("Final hop time lock: at least %d blocks.", s.MinFinalCLTVDelta)
-
+// writeRouting prints the fallback address, route hints and blinded paths.
+func (s *Summary) writeRouting(p *printer) {
 	if s.FallbackAddress != "" {
 		p.line("On-chain fallback address: %s.", s.FallbackAddress)
 	}
@@ -274,21 +291,22 @@ func (s *Summary) Write(w io.Writer) error {
 	if s.BlindedPaths > 0 {
 		p.line("Blinded paths: %d. The payee hides its node behind them.", s.BlindedPaths)
 	}
+}
 
+// writeFeatures prints the feature bits the payee signalled.
+func (s *Summary) writeFeatures(p *printer) {
 	if len(s.Features) == 0 {
 		p.line("Features: none signalled.")
-	} else {
-		p.line("Features:")
-		for _, f := range s.Features {
-			kind := "optional"
-			if f.Required {
-				kind = "required"
-			}
-			p.line("  - bit %d: %s (%s)", f.Bit, f.Name, kind)
-		}
+		return
 	}
-
-	return p.err
+	p.line("Features:")
+	for _, f := range s.Features {
+		kind := "optional"
+		if f.Required {
+			kind = "required"
+		}
+		p.line("  - bit %d: %s (%s)", f.Bit, f.Name, kind)
+	}
 }
 
 // msatPerBTC is 10^11: 10^8 sats per bitcoin, 10^3 msat per sat.

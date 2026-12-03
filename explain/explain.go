@@ -124,23 +124,44 @@ func (r *Result) Text() (string, error) {
 // what to fix rather than only that something is wrong.
 func hint(s string) string {
 	lower := strings.ToLower(s)
+	if h, ok := lightningHint(lower); ok {
+		return h
+	}
+	if isHex(s) {
+		if len(s)%2 != 0 {
+			return "hex must have an even number of characters"
+		}
+		return "hex is too short to be a transaction"
+	}
+	if looksLikeAddress(lower) {
+		return "this looks like a Bitcoin address, not a transaction"
+	}
+	return "want a BOLT 11 invoice (lnbc...) or transaction hex"
+}
+
+// lightningHint explains a Lightning-looking input that is not a BOLT 11
+// invoice. It reports false when the input does not start with ln.
+func lightningHint(lower string) (string, bool) {
 	switch {
 	case strings.HasPrefix(lower, "lno") || strings.HasPrefix(lower, "lni"):
-		return "this looks like a BOLT 12 offer or invoice, which is not supported yet"
+		return "this looks like a BOLT 12 offer or invoice, which is not supported yet", true
 	case strings.HasPrefix(lower, "lnurl"):
-		return "this looks like an LNURL, which needs a network request to resolve"
+		return "this looks like an LNURL, which needs a network request to resolve", true
 	case strings.HasPrefix(lower, "ln"):
-		return "it starts with ln but not lnbc, lntb, lntbs or lnbcrt"
-	case len(s)%2 != 0 && isHex(s):
-		return "hex must have an even number of characters"
-	case isHex(s):
-		return "hex is too short to be a transaction"
-	case strings.HasPrefix(lower, "bc1") || strings.HasPrefix(lower, "tb1") ||
-		strings.HasPrefix(lower, "bcrt1") || strings.HasPrefix(lower, "1") || strings.HasPrefix(lower, "3"):
-		return "this looks like a Bitcoin address, not a transaction"
+		return "it starts with ln but not lnbc, lntb, lntbs or lnbcrt", true
 	default:
-		return "want a BOLT 11 invoice (lnbc...) or transaction hex"
+		return "", false
 	}
+}
+
+// looksLikeAddress reports whether the input starts like a Bitcoin address.
+func looksLikeAddress(lower string) bool {
+	for _, prefix := range []string{"bc1", "tb1", "bcrt1", "1", "3"} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func isHex(s string) bool {

@@ -35,14 +35,22 @@ var (
 	ErrUnknownNetwork = errors.New("unknown network")
 )
 
-// Networks maps the names accepted by Parse to chain parameters. A raw
+// chainParams maps the names accepted by Parse to chain parameters. A raw
 // transaction does not say which network it belongs to, so the caller picks
 // one for address encoding.
-var networks = map[string]*chaincfg.Params{
-	"mainnet": &chaincfg.MainNetParams,
-	"testnet": &chaincfg.TestNet3Params,
-	"signet":  &chaincfg.SigNetParams,
-	"regtest": &chaincfg.RegressionNetParams,
+func chainParams(network string) (*chaincfg.Params, bool) {
+	switch network {
+	case "mainnet":
+		return &chaincfg.MainNetParams, true
+	case "testnet":
+		return &chaincfg.TestNet3Params, true
+	case "signet":
+		return &chaincfg.SigNetParams, true
+	case "regtest":
+		return &chaincfg.RegressionNetParams, true
+	default:
+		return nil, false
+	}
 }
 
 // Consensus thresholds, named so the code reads like the rules.
@@ -178,7 +186,7 @@ func LooksLikeTx(input string) bool {
 // decides whether a timestamp locktime has passed; it is a parameter so the
 // function stays pure and testable.
 func Parse(input, network string, now time.Time) (*Summary, error) {
-	params, ok := networks[network]
+	params, ok := chainParams(network)
 	if !ok {
 		return nil, fmt.Errorf("%w %q: want mainnet, testnet, signet or regtest", ErrUnknownNetwork, network)
 	}
@@ -326,18 +334,25 @@ func relativeLock(seq uint32) string {
 	return fmt.Sprintf("spendable %d blocks after the spent output confirms", value)
 }
 
-// scriptTypeNames gives each btcd script class the name people use.
-var scriptTypeNames = map[txscript.ScriptClass]string{
-	txscript.NonStandardTy:         "non-standard",
-	txscript.PubKeyTy:              "P2PK (pay to public key)",
-	txscript.PubKeyHashTy:          "P2PKH (legacy)",
-	txscript.WitnessV0PubKeyHashTy: "P2WPKH (native segwit)",
-	txscript.ScriptHashTy:          "P2SH (script hash)",
-	txscript.WitnessV0ScriptHashTy: "P2WSH (segwit script hash)",
-	txscript.MultiSigTy:            "bare multisig",
-	txscript.NullDataTy:            "OP_RETURN data (unspendable)",
-	txscript.WitnessV1TaprootTy:    "P2TR (taproot)",
-	txscript.WitnessUnknownTy:      "unknown witness version",
+// scriptTypeName gives a btcd script class the name people use, or btcd's
+// own name for a class not listed here.
+func scriptTypeName(class txscript.ScriptClass) string {
+	names := map[txscript.ScriptClass]string{
+		txscript.NonStandardTy:         "non-standard",
+		txscript.PubKeyTy:              "P2PK (pay to public key)",
+		txscript.PubKeyHashTy:          "P2PKH (legacy)",
+		txscript.WitnessV0PubKeyHashTy: "P2WPKH (native segwit)",
+		txscript.ScriptHashTy:          "P2SH (script hash)",
+		txscript.WitnessV0ScriptHashTy: "P2WSH (segwit script hash)",
+		txscript.MultiSigTy:            "bare multisig",
+		txscript.NullDataTy:            "OP_RETURN data (unspendable)",
+		txscript.WitnessV1TaprootTy:    "P2TR (taproot)",
+		txscript.WitnessUnknownTy:      "unknown witness version",
+	}
+	if name, ok := names[class]; ok {
+		return name
+	}
+	return class.String()
 }
 
 func describeOutput(out *wire.TxOut, params *chaincfg.Params) Output {
@@ -355,11 +370,7 @@ func describeOutput(out *wire.TxOut, params *chaincfg.Params) Output {
 		return o
 	}
 
-	name, ok := scriptTypeNames[class]
-	if !ok {
-		name = class.String()
-	}
-	o.ScriptType = name
+	o.ScriptType = scriptTypeName(class)
 
 	// Bare multisig lists several pubkeys, which are not an address a
 	// person can pay. Only show an address when there is exactly one.
@@ -406,38 +417,61 @@ func (s *Summary) traits() []string {
 		traits = append(traits, "legacy")
 	}
 
-	taproot, opReturn, relative := 0, 0, 0
-	for _, out := range s.Outputs {
-		switch out.ScriptType {
-		case scriptTypeNames[txscript.WitnessV1TaprootTy]:
-			taproot++
-		case scriptTypeNames[txscript.NullDataTy]:
-			opReturn++
-		}
-	}
-	for _, in := range s.Inputs {
-		if in.RelativeLock != "" {
-			relative++
-		}
-	}
+	taproot, opReturn := s.countOutputs()
 	if taproot > 0 {
 		traits = append(traits, "pays to taproot")
 	}
 	if opReturn > 0 {
 		traits = append(traits, "carries OP_RETURN data")
 	}
-
-	switch s.LockTimeStatus {
-	case LockPending:
-		at := time.Unix(int64(s.LockTime), 0)
-		traits = append(traits, "time-locked until "+textfmt.DateTime(at))
-	case LockHeight:
-		traits = append(traits, "locktime at block "+textfmt.Group(uint64(s.LockTime)))
+	if lock := s.lockTrait(); lock != "" {
+		traits = append(traits, lock)
 	}
-	if relative > 0 {
+	if relative := s.countRelativeLocks(); relative > 0 {
 		traits = append(traits, "relative timelock on "+textfmt.Plural(relative, "input"))
 	}
 	return traits
+}
+
+// countOutputs counts the outputs that pay to taproot and those that carry
+// OP_RETURN data.
+func (s *Summary) countOutputs() (taproot, opReturn int) {
+	for _, out := range s.Outputs {
+		switch out.ScriptType {
+		case scriptTypeName(txscript.WitnessV1TaprootTy):
+			taproot++
+		case scriptTypeName(txscript.NullDataTy):
+			opReturn++
+		}
+	}
+	return taproot, opReturn
+}
+
+// countRelativeLocks counts the inputs with a BIP 68 relative timelock.
+func (s *Summary) countRelativeLocks() int {
+	relative := 0
+	for _, in := range s.Inputs {
+		if in.RelativeLock != "" {
+			relative++
+		}
+	}
+	return relative
+}
+
+// lockTrait describes a locktime worth a mention in the headline, or returns
+// an empty string. A lock that is off or already passed is not worth one.
+func (s *Summary) lockTrait() string {
+	switch s.LockTimeStatus {
+	case LockPending:
+		at := time.Unix(int64(s.LockTime), 0)
+		return "time-locked until " + textfmt.DateTime(at)
+	case LockHeight:
+		return "locktime at block " + textfmt.Group(uint64(s.LockTime))
+	case LockNone, LockDisabled, LockPassed:
+		return ""
+	default:
+		return ""
+	}
 }
 
 // Write prints the summary as plain English, headline first.
@@ -466,6 +500,15 @@ func (s *Summary) Write(w io.Writer) error {
 		p.line("Replace-by-fee: not signalled by any input.")
 	}
 
+	s.writeInputs(p)
+	s.writeOutputs(p)
+	p.line("Fee: unknown. A raw transaction does not include the values of the outputs it spends.")
+
+	return p.err
+}
+
+// writeInputs prints one line per input.
+func (s *Summary) writeInputs(p *printer) {
 	p.line("Inputs: %d.", len(s.Inputs))
 	for i, in := range s.Inputs {
 		if in.Coinbase {
@@ -485,6 +528,10 @@ func (s *Summary) Write(w io.Writer) error {
 		p.line("  %d. spends %s (%s)", i, in.Outpoint, strings.Join(details, ", "))
 	}
 
+}
+
+// writeOutputs prints one line per output and the total.
+func (s *Summary) writeOutputs(p *printer) {
 	p.line("Outputs: %d, paying %s in total.", len(s.Outputs), formatSats(s.TotalOutSats))
 	for i, out := range s.Outputs {
 		dest := out.Address
@@ -493,9 +540,6 @@ func (s *Summary) Write(w io.Writer) error {
 		}
 		p.line("  %d. %s to %s [%s]", i, formatSats(out.ValueSats), dest, out.ScriptType)
 	}
-	p.line("Fee: unknown. A raw transaction does not include the values of the outputs it spends.")
-
-	return p.err
 }
 
 // plural renders a count with a noun, adding "s" unless the count is one.
