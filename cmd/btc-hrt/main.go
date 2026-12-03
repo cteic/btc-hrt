@@ -1,10 +1,10 @@
-// Command plain prints a plain-English summary of a BOLT 11 Lightning
+// Command btc-hrt prints a plain-English summary of a BOLT 11 Lightning
 // invoice or a raw Bitcoin transaction.
 //
 // Usage:
 //
-//	plain [-network mainnet|testnet|signet|regtest] [-json] <invoice-or-tx-hex>
-//	echo <invoice-or-tx-hex> | plain
+//	btc-hrt [-network mainnet|testnet|signet|regtest] [-json] <invoice-or-tx-hex>
+//	echo <invoice-or-tx-hex> | btc-hrt
 //
 // This is the only package that touches os. All decoding lives in the
 // explain package so it can be reused, for example from WebAssembly.
@@ -19,7 +19,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/pete-watters/plain/explain"
+	"github.com/cteic/btc-hrt/explain"
 )
 
 // Exit codes.
@@ -41,15 +41,15 @@ func main() {
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// A log.Logger reports to stderr without an error to check: if stderr
 	// itself fails, there is nowhere left to report that.
-	logger := log.New(stderr, "plain: ", 0)
-	fs := flag.NewFlagSet("plain", flag.ContinueOnError)
+	logger := log.New(stderr, "btc-hrt: ", 0)
+	fs := flag.NewFlagSet("btc-hrt", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	network := fs.String("network", explain.DefaultNetwork,
 		"network used to show transaction output addresses: mainnet, testnet, signet or regtest")
 	asJSON := fs.Bool("json", false, "print the summary as JSON instead of prose")
 	fs.Usage = func() {
 		usage := log.New(stderr, "", 0)
-		usage.Println("usage: plain [-network NAME] [-json] <bolt11-invoice | raw-tx-hex>")
+		usage.Println("usage: btc-hrt [-network NAME] [-json] <bolt11-invoice | raw-tx-hex>")
 		usage.Println("       reads stdin when no argument is given")
 		fs.PrintDefaults()
 	}

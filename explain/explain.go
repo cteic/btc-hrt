@@ -1,4 +1,4 @@
-// Package explain is the pure core of plain: it takes a string a person
+// Package explain is the pure core of btc-hrt: it takes a string a person
 // pasted, works out whether it is a Lightning invoice or a raw Bitcoin
 // transaction, and returns a plain-data summary.
 //
@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pete-watters/plain/invoice"
-	"github.com/pete-watters/plain/tx"
+	"github.com/cteic/btc-hrt/invoice"
+	"github.com/cteic/btc-hrt/tx"
 )
 
 // Kind says what sort of input was recognised.

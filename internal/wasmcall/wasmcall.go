@@ -1,11 +1,11 @@
-// Package wasmcall is the JavaScript-facing contract of the plain-wasm
+// Package wasmcall is the JavaScript-facing contract of the btc-hrt-wasm
 // binary, written as plain Go so it can be tested without a browser.
 //
 // It parses the options a caller passes, runs explain.Explain, maps each
 // sentinel error to a stable error code, and shapes the result into the
 // {ok, value} or {ok: false, error: {code, message}} envelope that
 // @cteic/go-wasm expects. The only code left untested natively is the
-// syscall/js glue in cmd/plain-wasm, which converts the envelope to a
+// syscall/js glue in cmd/btc-hrt-wasm, which converts the envelope to a
 // js.Value.
 //
 // Every value in an envelope is one of the types js.ValueOf accepts:
@@ -19,9 +19,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/pete-watters/plain/explain"
-	"github.com/pete-watters/plain/invoice"
-	"github.com/pete-watters/plain/tx"
+	"github.com/cteic/btc-hrt/explain"
+	"github.com/cteic/btc-hrt/invoice"
+	"github.com/cteic/btc-hrt/tx"
 )
 
 // Code is a stable error code. JavaScript branches on it, never on the

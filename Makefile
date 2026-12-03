@@ -8,8 +8,8 @@ CORE := ./explain ./invoice ./tx
 
 # The js/wasm entry point builds only for GOOS=js, so the native vet and lint
 # skip it. They run again for that target below.
-WASM_CMD := ./cmd/plain-wasm
-WASM_OUT := bin/plain.wasm
+WASM_CMD := ./cmd/btc-hrt-wasm
+WASM_OUT := bin/btc-hrt.wasm
 
 .PHONY: all fmt fmt-check vet lint test build vuln wasm wasm-check clean
 
@@ -42,12 +42,12 @@ test:
 	go test -race -count=1 ./...
 
 build:
-	go build -o bin/plain ./cmd/plain
+	go build -o bin/btc-hrt ./cmd/btc-hrt
 
 vuln:
 	go run $(GOVULNCHECK) ./...
 
-# The browser build that W-plain-web loads. Prints raw, gzip and brotli sizes.
+# The browser build the npm package ships. Prints raw, gzip and brotli sizes.
 # brotli is skipped when the tool is not installed.
 wasm:
 	@mkdir -p bin
@@ -65,9 +65,9 @@ wasm-check:
 	@mkdir -p bin
 	GOOS=js GOARCH=wasm go build $(CORE)
 	GOOS=wasip1 GOARCH=wasm go build $(CORE)
-	GOOS=js GOARCH=wasm go build -o bin/plain-js.wasm ./cmd/plain
-	GOOS=wasip1 GOARCH=wasm go build -o bin/plain-wasip1.wasm ./cmd/plain
-	@for f in bin/plain-js.wasm bin/plain-wasip1.wasm; do \
+	GOOS=js GOARCH=wasm go build -o bin/btc-hrt-js.wasm ./cmd/btc-hrt
+	GOOS=wasip1 GOARCH=wasm go build -o bin/btc-hrt-wasip1.wasm ./cmd/btc-hrt
+	@for f in bin/btc-hrt-js.wasm bin/btc-hrt-wasip1.wasm; do \
 		raw=$$(wc -c < $$f | tr -d ' '); gz=$$(gzip -9 -c $$f | wc -c | tr -d ' '); \
 		echo "$$f: $$raw bytes raw, $$gz bytes gzipped"; \
 	done

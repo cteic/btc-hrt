@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pete-watters/plain/invoice"
-	"github.com/pete-watters/plain/tx"
+	"github.com/cteic/btc-hrt/invoice"
+	"github.com/cteic/btc-hrt/tx"
 )
 
 // From BOLT 11 "Examples": "Please send $30 for coffee beans ...".

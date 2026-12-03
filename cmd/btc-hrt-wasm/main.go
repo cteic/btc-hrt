@@ -1,6 +1,6 @@
 //go:build js && wasm
 
-// Command plain-wasm runs the plain explain core in a browser or Node,
+// Command btc-hrt-wasm runs the btc-hrt explain core in a browser or Node,
 // through GOOS=js GOARCH=wasm and syscall/js.
 //
 // It follows the @cteic/go-wasm contract. The host creates a namespace
@@ -21,12 +21,12 @@ import (
 	"sync"
 	"syscall/js"
 
-	"github.com/pete-watters/plain/internal/wasmcall"
+	"github.com/cteic/btc-hrt/internal/wasmcall"
 )
 
 func main() {
 	if err := serve(os.Args); err != nil {
-		fmt.Fprintln(os.Stderr, "plain-wasm:", err)
+		fmt.Fprintln(os.Stderr, "btc-hrt-wasm:", err)
 		os.Exit(1)
 	}
 }

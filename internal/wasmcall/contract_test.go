@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pete-watters/plain/explain"
+	"github.com/cteic/btc-hrt/explain"
 )
 
 // contractPath is the golden file the npm package's tests read. It records

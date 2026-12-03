@@ -1,4 +1,4 @@
-module github.com/pete-watters/plain
+module github.com/cteic/btc-hrt
 
 go 1.27.4
 

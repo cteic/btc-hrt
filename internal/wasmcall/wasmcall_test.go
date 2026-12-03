@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pete-watters/plain/explain"
-	"github.com/pete-watters/plain/invoice"
-	"github.com/pete-watters/plain/tx"
+	"github.com/cteic/btc-hrt/explain"
+	"github.com/cteic/btc-hrt/invoice"
+	"github.com/cteic/btc-hrt/tx"
 )
 
 // The BOLT 11 "coffee beans" example (25 mBTC, mainnet).

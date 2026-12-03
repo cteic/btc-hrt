@@ -46,7 +46,7 @@ func TestRun(t *testing.T) {
 			name:       "garbage",
 			args:       []string{"hello"},
 			wantCode:   exitBadInput,
-			wantStderr: "plain: input is not a Lightning invoice or a raw transaction",
+			wantStderr: "btc-hrt: input is not a Lightning invoice or a raw transaction",
 		},
 		{
 			name:       "empty stdin",
@@ -58,7 +58,7 @@ func TestRun(t *testing.T) {
 			name:       "too many arguments",
 			args:       []string{"a", "b"},
 			wantCode:   exitUsage,
-			wantStderr: "usage: plain",
+			wantStderr: "usage: btc-hrt",
 		},
 		{
 			name:       "unknown flag",

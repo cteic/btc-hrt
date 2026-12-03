@@ -19,7 +19,7 @@ import (
 	"github.com/btcsuite/btcd/txscript"
 	"github.com/btcsuite/btcd/wire"
 
-	"github.com/pete-watters/plain/internal/textfmt"
+	"github.com/cteic/btc-hrt/internal/textfmt"
 )
 
 // Errors returned for bad input. Callers can match them with errors.Is.

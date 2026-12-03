@@ -19,7 +19,7 @@ import (
 	"github.com/lightningnetwork/lnd/lnwire"
 	"github.com/lightningnetwork/lnd/zpay32"
 
-	"github.com/pete-watters/plain/internal/textfmt"
+	"github.com/cteic/btc-hrt/internal/textfmt"
 )
 
 // Errors returned for bad input. Callers can match them with errors.Is.
