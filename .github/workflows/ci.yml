@@ -1,0 +1,104 @@
+name: CI
+
+# Go: foundry's reusable go-checks.yml (gofmt, vet, golangci-lint, race tests,
+# tidy drift, govulncheck, and the js/wasm build against a size budget).
+# npm/: foundry's reusable checks.yml (install, format, lint, typecheck, test,
+# build), plus the jobs it cannot run: the wasm build with a pinned Go, the
+# size budget and the pack-and-install test.
+#
+# FOUNDRY_REF below is a placeholder. Replace it with the full commit SHA of
+# cteic/foundry once go-checks.yml has merged to foundry's default branch.
+# checks.yml is already there; go-checks.yml is not.
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go
+    uses: cteic/foundry/.github/workflows/go-checks.yml@0000000000000000000000000000000000000000 # FOUNDRY_REF
+    with:
+      wasm-package: cmd/btc-hrt-wasm
+      # npm/size-budget.json is the tight budget. These are a backstop at +5%.
+      wasm-max-raw-bytes: 11300000
+      wasm-max-brotli-bytes: 2625000
+
+  node:
+    name: npm package
+    uses: cteic/foundry/.github/workflows/checks.yml@0000000000000000000000000000000000000000 # FOUNDRY_REF
+    with:
+      working-directory: npm
+      # The tests load the real module, so the install builds it. go.mod pins
+      # go 1.27.4, and the go command downloads that toolchain when the
+      # runner's Go is older (GOTOOLCHAIN=auto).
+      install-command: pnpm install --frozen-lockfile && pnpm wasm
+      test-command: pnpm test && pnpm size && pnpm policy
+      build-command: pnpm build
+
+  package:
+    name: Wasm build, size budget, pack and install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: npm/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: npm/.node-version
+          cache: pnpm
+          cache-dependency-path: npm/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm wasm
+      - name: Size budget
+        run: |
+          pnpm size | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: pnpm build
+      - run: pnpm test:pack
+
+  contract:
+    name: Go result contract is current
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      # go-checks.yml runs this too. It is repeated here so a stale contract
+      # names itself in the check list.
+      - run: go test ./internal/wasmcall -run 'TestContract' -count=1
+
+  actionlint:
+    name: Lint workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download actionlint 1.7.12
+        run: bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash) 1.7.12
+      - run: ./actionlint -color
