@@ -160,13 +160,23 @@ cat > "$app/index.html" <<'HTML'
 <script type="module" src="/src/main.js"></script>
 HTML
 cat > "$app/src/main.js" <<'JS'
-import { createBtcHrt } from '@cteic/btc-hrt';
+import { createBtcHrt, unixSeconds } from '@cteic/btc-hrt';
 
+const coffee =
+  'lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vgpfna3rh';
 const decoder = createBtcHrt();
+const started = performance.now();
 decoder
-  .explain('lnbc1', { nowUnix: Math.floor(Date.now() / 1000) })
-  .then((result) => console.log(result.headline))
-  .catch((error) => console.error(error.code));
+  .load()
+  .then((loaded) => {
+    const result = loaded.explain(coffee, { nowUnix: unixSeconds(Date.now()) });
+    document.body.dataset.status = 'ok';
+    document.body.textContent = `${result.headline} | ${loaded.goVersion} | ready ${Math.round(performance.now() - started)} ms (compile ${Math.round(loaded.timing.compileMs)} ms, Go start ${Math.round(loaded.timing.readyMs)} ms)`;
+  })
+  .catch((error) => {
+    document.body.dataset.status = 'error';
+    document.body.textContent = `${error.code}: ${error.detail}`;
+  });
 JS
 (cd "$app" && pnpm exec vite build --logLevel warn)
 wasm_out="$(find "$app/dist/assets" -name 'btc-hrt-*.wasm' | head -1)"
