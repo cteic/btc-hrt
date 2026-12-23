@@ -15,12 +15,20 @@ Pay 250,000 sats to 03e715...d9ad for "1 cup coffee". Expired 1 Jun 2017.
 | JavaScript boundary | `internal/wasmcall`           | Options, error codes and the result envelope, tested natively            |
 | npm package         | `npm/`                        | `@cteic/btc-hrt`: the built module plus a typed API. See `npm/README.md` |
 
+The npm package is not yet published. Until it is, build it from this repository: see Development in `npm/README.md`.
+
 ## Go
 
 ```sh
 make all    # gofmt, vet, golangci-lint (foundry baseline), race tests, build
 make wasm   # the browser build, with its raw, gzip and brotli sizes
 go install github.com/cteic/btc-hrt/cmd/btc-hrt@latest
+```
+
+Each decoder has a fuzz target seeded with the specification vectors. CI runs every target for 15 seconds. To run one for longer:
+
+```sh
+go test ./tx -run '^$' -fuzz '^FuzzParse$' -fuzztime 5m
 ```
 
 `internal/wasmcall/testdata/contract.json` records the result shape, the error codes and real envelopes. The npm package's tests read it, so the TypeScript types cannot drift from the Go structs. Regenerate it after changing a result struct:
@@ -31,7 +39,7 @@ UPDATE_CONTRACT=1 go test ./internal/wasmcall -run TestContract
 
 ## Releasing
 
-`docs/publishing.md` lists the one-time owner steps and the release flow.
+`@cteic/btc-hrt` is not yet published to npm. `docs/publishing.md` lists what is in place, the one-time owner steps and the release flow.
 
 ## Licence
 

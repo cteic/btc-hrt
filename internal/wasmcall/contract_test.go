@@ -134,8 +134,12 @@ func TestContractSamplesCoverReachableCodes(t *testing.T) {
 	// checked before parsing, every integer in a real result fits, and a
 	// panic needs a bug.
 	unreachable := []Code{CodeNotHex, CodeOutOfRange, CodeInternal}
+	// A sample for this code would add 800 kB of input to the golden file.
+	// TestExplainFailures covers it here, and the npm package's integration
+	// test covers it through the built module.
+	tooLargeToSample := []Code{CodeInputTooLong}
 	for _, code := range Codes() {
-		if !seen[string(code)] && !slices.Contains(unreachable, code) {
+		if !seen[string(code)] && !slices.Contains(unreachable, code) && !slices.Contains(tooLargeToSample, code) {
 			t.Errorf("no failure sample returns code %q; add an input that does", code)
 		}
 	}

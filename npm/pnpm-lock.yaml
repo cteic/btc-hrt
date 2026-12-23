@@ -4,17 +4,13 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  '@cteic/go-wasm': file:vendor/cteic-go-wasm-0.0.0.tgz
-  '@cteic/install-policy': file:vendor/cteic-install-policy-1.0.0.tgz
-
 importers:
 
   .:
     dependencies:
       '@cteic/go-wasm':
-        specifier: file:vendor/cteic-go-wasm-0.0.0.tgz
-        version: file:vendor/cteic-go-wasm-0.0.0.tgz
+        specifier: ^1.0.0
+        version: 1.0.0
     devDependencies:
       '@changesets/cli':
         specifier: 3.0.3
@@ -23,8 +19,8 @@ importers:
         specifier: 1.0.1
         version: 1.0.1(eslint@10.16.0)(typescript@6.0.3)
       '@cteic/install-policy':
-        specifier: file:vendor/cteic-install-policy-1.0.0.tgz
-        version: file:vendor/cteic-install-policy-1.0.0.tgz
+        specifier: 1.2.0
+        version: 1.2.0
       '@cteic/prettier-config':
         specifier: 1.0.1
         version: 1.0.1(prettier@3.10.1)
@@ -177,15 +173,13 @@ packages:
       eslint: ^10.0.0
       typescript: '>=5.8.0 <6.1.0'
 
-  '@cteic/go-wasm@file:vendor/cteic-go-wasm-0.0.0.tgz':
-    resolution: {integrity: sha512-4dLZXkjqnxEpncDumEPTQW1Qu5y6gx5Y/dWyNNjyHOUt1WF7AxHbmrVsEKpc4AOndIg6UITQeaH7llbxihTi8Q==, tarball: file:vendor/cteic-go-wasm-0.0.0.tgz}
-    version: 0.0.0
+  '@cteic/go-wasm@1.0.0':
+    resolution: {integrity: sha512-0WHceeM8E5oDXXUrZtItHx2f4/mxHicH6WMHDW66UguabN5F2fuDQHgJB6V2KEq3fTG/Hcp4XBX/jQDse8hhdA==}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@cteic/install-policy@file:vendor/cteic-install-policy-1.0.0.tgz':
-    resolution: {integrity: sha512-speC8zYNa3slGvQleQkPgCwRg5r2dX9KUqGuj793OVyT4SWQsB5DStvpiG2DnX6rsqv+U7YcODzw6Y6DpOyZsg==, tarball: file:vendor/cteic-install-policy-1.0.0.tgz}
-    version: 1.0.0
+  '@cteic/install-policy@1.2.0':
+    resolution: {integrity: sha512-u/LMIlV0M5IbTG/4UGfPbeJSmYbr4rdLzRq32NwhGveK7ZhjuO/k9pz7WrYeFcgFrS4cjCA6yHEomhuVgU9ysQ==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -1316,9 +1310,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@cteic/go-wasm@file:vendor/cteic-go-wasm-0.0.0.tgz': {}
+  '@cteic/go-wasm@1.0.0': {}
 
-  '@cteic/install-policy@file:vendor/cteic-install-policy-1.0.0.tgz':
+  '@cteic/install-policy@1.2.0':
     dependencies:
       yaml: 2.9.1
 

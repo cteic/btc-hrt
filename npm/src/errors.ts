@@ -12,6 +12,7 @@ import { GoCallError, isOneOf, type Guard } from '@cteic/go-wasm';
 export const goErrorCodes = [
   'empty_input',
   'unrecognised',
+  'input_too_long',
   'missing_now',
   'invalid_invoice',
   'unknown_network',
@@ -47,6 +48,10 @@ const messages: Record<ErrorCode, ErrorMessage> = {
   unrecognised: {
     title: 'Not an invoice or a transaction',
     help: 'Only BOLT 11 invoices and raw transaction hex are supported. Addresses, BOLT 12 offers and LNURLs are not.',
+  },
+  input_too_long: {
+    title: 'Too long to decode',
+    help: 'The decoder reads up to 800,000 characters: a 400 kB transaction in hex. Check that only one invoice or transaction was pasted.',
   },
   missing_now: {
     title: 'The caller did not pass the time',

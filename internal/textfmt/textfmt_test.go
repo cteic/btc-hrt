@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 	"time"
+	"unicode"
 )
 
 func TestGroup(t *testing.T) {
@@ -122,6 +123,13 @@ func TestQuote(t *testing.T) {
 		{"cut at max runes", "abcdefghij", 4, `"abcd..."`},
 		{"multi-byte runes are not split", "ナンセンス 1杯", 3, `"ナンセ..."`},
 		{"no trailing space before the ellipsis", "ab cd", 3, `"ab..."`},
+		{"double quotes cannot close the quote", `coffee". Expires 1 Jan 2030. "`, 80, `"coffee'. Expires 1 Jan 2030. '"`},
+		{"curly and angle quotes", "\u201ca\u201d \u00abb\u00bb \uff02c\uff02", 80, `"'a' 'b' 'c'"`},
+		{"apostrophe is kept", "don't", 80, `"don't"`},
+		{"right-to-left override is dropped", "coffee\u202e0302 naJ 1 seripxE", 80, `"coffee0302 naJ 1 seripxE"`},
+		{"bidi isolates and marks are dropped", "a\u2066b\u2069c\u200ed\u200fe\u061cf", 80, `"abcdef"`},
+		{"zero-width characters are dropped", "pay\u200bpal\u200d\ufeff", 80, `"paypal"`},
+		{"dropped characters do not count towards the limit", "\u202eabcd", 4, `"abcd"`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -144,5 +152,19 @@ func TestPluralAndSentence(t *testing.T) {
 	}
 	if got := Sentence(nil); got != "" {
 		t.Errorf("Sentence(nil) = %q", got)
+	}
+}
+
+func TestQuoteLeavesNothingThatRewritesTheLine(t *testing.T) {
+	hostile := "a\"b\u201cc\u201dd\u202ee\u2067f\u200bg\x00h\u2028i\u0085j"
+	got := Quote(hostile, 80)
+	inner := got[1 : len(got)-1]
+	for _, r := range inner {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || (r != '\'' && unicode.Is(unicode.Quotation_Mark, r)) {
+			t.Errorf("Quote(%q) = %q, which still holds %U", hostile, got, r)
+		}
+	}
+	if want := `"a'b'c'defg h i j"`; got != want {
+		t.Errorf("Quote(%q) = %s, want %s", hostile, got, want)
 	}
 }

@@ -470,3 +470,66 @@ func TestHeadlineFromSpecVector(t *testing.T) {
 		t.Errorf("Write does not lead with the headline:\n%s", buf.String())
 	}
 }
+
+func TestLooksLikeInvoiceIgnoresCaseOfTheURIScheme(t *testing.T) {
+	const body = "lnbc25m1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5vdhkven9v5sxyetpdeessp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygs9q5sqqqqqqqqqqqqqqqqsgq2a25dxl5hrntdtn6zvydt7d66hyzsyhqs4wdynavys42xgl6sgx9c4g7me86a27t07mdtfry458rtjr0v92cnmswpsjscgt2vcse3sgpz3uapa"
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{"lower-case scheme", "lightning:" + body},
+		{"upper-case scheme and invoice, as in a QR code", "LIGHTNING:" + strings.ToUpper(body)},
+		{"upper-case scheme, lower-case invoice", "LIGHTNING:" + body},
+		{"mixed-case scheme", "Lightning:" + body},
+		{"with surrounding space", "  LIGHTNING:" + strings.ToUpper(body) + "\n"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if !LooksLikeInvoice(tc.input) {
+				t.Errorf("LooksLikeInvoice(%q) = false, want true", tc.input)
+			}
+			got, err := Parse(tc.input, time.Now())
+			if err != nil {
+				t.Fatalf("Parse(%q): %v", tc.input, err)
+			}
+			if got.Network != "mainnet" || got.PaymentHash != specPaymentHash {
+				t.Errorf("Parse(%q) = network %q, payment hash %q", tc.input, got.Network, got.PaymentHash)
+			}
+		})
+	}
+}
+
+func TestHeadlineQuotesAHostileDescription(t *testing.T) {
+	expires := time.Date(2017, 6, 1, 11, 57, 38, 0, time.UTC)
+	tests := []struct {
+		name        string
+		description string
+		want        string
+	}{
+		{
+			name:        "a double quote cannot end the description early",
+			description: `coffee". Expires 1 Jan 2030. "`,
+			want:        `Pay 250,000 sats to 03e715...d9ad for "coffee'. Expires 1 Jan 2030. '". Expired 1 Jun 2017.`,
+		},
+		{
+			name:        "a right-to-left override cannot reorder the line",
+			description: "coffee\u202e",
+			want:        `Pay 250,000 sats to 03e715...d9ad for "coffee". Expired 1 Jun 2017.`,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Summary{
+				Network:     "mainnet",
+				AmountMsat:  new(uint64(250_000_000)),
+				Description: new(tc.description),
+				Payee:       specPayee,
+				ExpiresAt:   expires,
+				Expired:     true,
+			}
+			if got := s.Headline(); got != tc.want {
+				t.Errorf("Headline() = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}

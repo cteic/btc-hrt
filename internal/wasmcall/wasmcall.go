@@ -32,6 +32,7 @@ type Code string
 const (
 	CodeEmptyInput     Code = "empty_input"
 	CodeUnrecognised   Code = "unrecognised"
+	CodeInputTooLong   Code = "input_too_long"
 	CodeMissingNow     Code = "missing_now"
 	CodeInvalidInvoice Code = "invalid_invoice"
 	CodeUnknownNetwork Code = "unknown_network"
@@ -72,9 +73,9 @@ func isAmountKey(key string) bool {
 // package's error-code union is checked against it.
 func Codes() []Code {
 	return []Code{
-		CodeEmptyInput, CodeUnrecognised, CodeMissingNow, CodeInvalidInvoice,
-		CodeUnknownNetwork, CodeNotHex, CodeInvalidTx, CodeBadArgument,
-		CodeOutOfRange, CodeInternal,
+		CodeEmptyInput, CodeUnrecognised, CodeInputTooLong, CodeMissingNow,
+		CodeInvalidInvoice, CodeUnknownNetwork, CodeNotHex, CodeInvalidTx,
+		CodeBadArgument, CodeOutOfRange, CodeInternal,
 	}
 }
 
@@ -89,6 +90,7 @@ func codeMatches() []codeMatch {
 	return []codeMatch{
 		{CodeEmptyInput, []error{explain.ErrEmptyInput}},
 		{CodeUnrecognised, []error{explain.ErrUnrecognised}},
+		{CodeInputTooLong, []error{explain.ErrInputTooLong}},
 		{CodeMissingNow, []error{explain.ErrMissingNow}},
 		{CodeInvalidInvoice, []error{invoice.ErrInvalidInvoice}},
 		{CodeUnknownNetwork, []error{invoice.ErrUnknownNetwork, tx.ErrUnknownNetwork}},
@@ -233,6 +235,17 @@ func convertNumber(n json.Number, key string) (any, error) {
 		return nil, fmt.Errorf("%w: %s is %s", ErrOutOfRange, key, n.String())
 	}
 	return float64(i), nil
+}
+
+// CheckInputLength refuses an input of more than explain.MaxInputBytes
+// characters. The js/wasm entry point calls it with the length of the
+// JavaScript string, before copying the string into Go memory.
+func CheckInputLength(length int) error {
+	if length > explain.MaxInputBytes {
+		return fmt.Errorf("%w: %d characters, and the limit is %d bytes",
+			explain.ErrInputTooLong, length, explain.MaxInputBytes)
+	}
+	return nil
 }
 
 // Explain runs explain.Explain for JavaScript and returns the envelope.

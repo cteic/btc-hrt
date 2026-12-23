@@ -165,6 +165,7 @@ describe('every error code a caller can reach', () => {
   const cases: [string, string, ExplainOptions][] = [
     ['empty_input', '   ', { nowUnix: NOW }],
     ['unrecognised', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', { nowUnix: NOW }],
+    ['input_too_long', '00'.repeat(400_001), { nowUnix: NOW }],
     ['missing_now', coffee, { nowUnix: -62_135_596_800 }],
     ['invalid_invoice', `${coffee.slice(0, -1)}q`, { nowUnix: NOW }],
     ['invalid_tx', segwitTx.slice(0, 120), { nowUnix: NOW }],

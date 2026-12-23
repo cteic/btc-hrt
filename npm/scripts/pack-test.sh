@@ -53,9 +53,7 @@ cat > "$app/package.json" <<JSON
 }
 JSON
 
-# The foundry install-policy baseline. The override stands in for
-# @cteic/go-wasm until it is on npm; delete it then.
-go_wasm="$(ls "$root"/vendor/cteic-go-wasm-*.tgz)"
+# The foundry install-policy baseline.
 cat > "$app/pnpm-workspace.yaml" <<YAML
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
@@ -67,8 +65,6 @@ blockExoticSubdeps: true
 allowBuilds:
   # esbuild downloads its platform binary in postinstall
   esbuild: true
-overrides:
-  '@cteic/go-wasm': file:$go_wasm
 YAML
 
 step "installing into $app"

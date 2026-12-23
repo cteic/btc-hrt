@@ -97,7 +97,7 @@ func LooksLikeInvoice(input string) bool {
 // networkFor picks the network from the invoice prefix. BOLT 11 allows an
 // all-uppercase invoice, so the comparison is case-insensitive.
 func networkFor(input string) (network, bool) {
-	lower := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(input), "lightning:"))
+	lower := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(input)), "lightning:")
 	for _, n := range networks() {
 		if strings.HasPrefix(lower, n.prefix) {
 			return n, true

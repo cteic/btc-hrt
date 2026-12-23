@@ -1,0 +1,10 @@
+# Extends the default rules. The one allowed value is the private key that
+# BOLT 11 publishes to sign its example invoices. It is a test vector from the
+# specification, not a secret:
+# https://github.com/lightning/bolts/blob/master/11-payment-encoding.md#examples
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "BOLT 11 specification test key"
+regexes = ['''e126f68f7eafcc8b74f54d269fe206be715000f94dac067d1c04a8ca3b2db734''']

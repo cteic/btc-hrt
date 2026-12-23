@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -523,6 +524,76 @@ func TestHeadline(t *testing.T) {
 				if strings.Contains(strings.ToLower(got), banned) {
 					t.Errorf("Headline claims %q, which a raw transaction cannot prove: %q", banned, got)
 				}
+			}
+		})
+	}
+}
+
+// valuesTx serialises a transaction with one input and one output per value.
+func valuesTx(t *testing.T, values ...int64) string {
+	t.Helper()
+	msg := wire.NewMsgTx(2)
+	msg.AddTxIn(wire.NewTxIn(&wire.OutPoint{Index: 0}, nil, nil))
+	for _, value := range values {
+		msg.AddTxOut(wire.NewTxOut(value, []byte{0x51}))
+	}
+	var buf bytes.Buffer
+	if err := msg.Serialize(&buf); err != nil {
+		t.Fatalf("Serialize: %v", err)
+	}
+	return hex.EncodeToString(buf.Bytes())
+}
+
+func TestParseRejectsImpossibleOutputValues(t *testing.T) {
+	tests := []struct {
+		name     string
+		values   []int64
+		wantHint string
+	}{
+		{"negative", []int64{-1}, "output 0 has a negative value"},
+		{"most negative", []int64{1000, math.MinInt64}, "output 1 has a negative value"},
+		{"one sat over 21 million bitcoin", []int64{maxMoneySats + 1}, "output 0 is 2100000000000001 sats"},
+		{"largest int64", []int64{math.MaxInt64}, "output 0 is 9223372036854775807 sats"},
+		{"sum over 21 million bitcoin", []int64{maxMoneySats, 1}, "outputs add up to more"},
+		// Without the check these two wrap to a total of -2, which the
+		// headline showed as "Moves 0 sats".
+		{"sum that wraps an int64", []int64{math.MaxInt64, math.MaxInt64}, "output 0 is"},
+		{"many outputs whose sum is too large", []int64{maxMoneySats / 2, maxMoneySats / 2, 2}, "outputs add up to more"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Parse(valuesTx(t, tc.values...), "mainnet", testNow())
+			if !errors.Is(err, ErrInvalidTx) {
+				t.Fatalf("Parse(values %v) = %+v, %v, want errors.Is %v", tc.values, got, err, ErrInvalidTx)
+			}
+			if !strings.Contains(err.Error(), tc.wantHint) {
+				t.Errorf("Parse(values %v) error = %q, want it to mention %q", tc.values, err, tc.wantHint)
+			}
+		})
+	}
+}
+
+func TestParseAcceptsOutputValuesUpToTheSupply(t *testing.T) {
+	tests := []struct {
+		name   string
+		values []int64
+	}{
+		{"zero", []int64{0}},
+		{"all 21 million bitcoin in one output", []int64{maxMoneySats}},
+		{"all 21 million bitcoin across outputs", []int64{maxMoneySats - 1, 1, 0}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Parse(valuesTx(t, tc.values...), "mainnet", testNow())
+			if err != nil {
+				t.Fatalf("Parse(values %v): %v", tc.values, err)
+			}
+			var want int64
+			for _, value := range tc.values {
+				want += value
+			}
+			if got.TotalOutSats != want {
+				t.Errorf("TotalOutSats = %d, want %d", got.TotalOutSats, want)
 			}
 		})
 	}

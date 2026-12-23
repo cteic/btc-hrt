@@ -30,6 +30,7 @@ func TestExplainDetectsKind(t *testing.T) {
 		{"invoice with whitespace", "  \n" + coffeeInvoice + "\n", KindInvoice},
 		{"lightning URI", "lightning:" + coffeeInvoice, KindInvoice},
 		{"upper-case invoice", strings.ToUpper(coffeeInvoice), KindInvoice},
+		{"upper-case lightning URI, as in a QR code", "LIGHTNING:" + strings.ToUpper(coffeeInvoice), KindInvoice},
 		{"transaction hex", segwitTx, KindTransaction},
 		{"upper-case transaction hex", strings.ToUpper(segwitTx), KindTransaction},
 	}
@@ -118,5 +119,37 @@ func TestTextRejectsMismatchedResult(t *testing.T) {
 	r := &Result{Kind: KindInvoice}
 	if _, err := r.Text(); err == nil {
 		t.Fatal("Text succeeded on a result with no summary, want error")
+	}
+}
+
+func TestExplainRefusesInputOverTheLimit(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{"hex", strings.Repeat("00", MaxInputBytes/2+1)},
+		{"invoice prefix", "lnbc" + strings.Repeat("q", MaxInputBytes)},
+		{"prose", strings.Repeat("a ", MaxInputBytes)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Explain(tc.input, Options{Now: now()})
+			if !errors.Is(err, ErrInputTooLong) {
+				t.Fatalf("Explain(%d bytes) = %v, %v, want errors.Is %v", len(tc.input), got, err, ErrInputTooLong)
+			}
+		})
+	}
+}
+
+func TestExplainReadsInputAtTheLimit(t *testing.T) {
+	// Padding does not count: only the trimmed input is measured.
+	padded := strings.Repeat(" ", MaxInputBytes) + coffeeInvoice + strings.Repeat("\n", MaxInputBytes)
+	if _, err := Explain(padded, Options{Now: now()}); err != nil {
+		t.Errorf("Explain(padded invoice) error = %v, want nil", err)
+	}
+	// Exactly at the limit the input is read, and fails for what it is.
+	_, err := Explain(strings.Repeat("00", MaxInputBytes/2), Options{Now: now()})
+	if !errors.Is(err, tx.ErrInvalidTx) {
+		t.Errorf("Explain(%d bytes of hex) error = %v, want errors.Is %v", MaxInputBytes, err, tx.ErrInvalidTx)
 	}
 }
