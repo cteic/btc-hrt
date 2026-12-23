@@ -1,14 +1,14 @@
 name: CI
 
 # Go: foundry's reusable go-checks.yml (gofmt, vet, golangci-lint, race tests,
-# tidy drift, govulncheck, and the js/wasm build against a size budget).
+# tidy drift, govulncheck, and the js/wasm build against a size budget), plus
+# a short run of each fuzz target.
 # npm/: foundry's reusable checks.yml (install, format, lint, typecheck, test,
 # build), plus the jobs it cannot run: the wasm build with a pinned Go, the
 # size budget and the pack-and-install test.
 #
-# FOUNDRY_REF below is a placeholder. Replace it with the full commit SHA of
-# cteic/foundry once go-checks.yml has merged to foundry's default branch.
-# checks.yml is already there; go-checks.yml is not.
+# Both reusable workflows are pinned to one full commit SHA of cteic/foundry's
+# dev branch. Move both pins together.
 
 on:
   pull_request:
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   go:
     name: Go
-    uses: cteic/foundry/.github/workflows/go-checks.yml@0000000000000000000000000000000000000000 # FOUNDRY_REF
+    uses: cteic/foundry/.github/workflows/go-checks.yml@72d4f11f4db972fed91b2de2e6251547fd6c6794 # dev
     with:
       wasm-package: cmd/btc-hrt-wasm
       # npm/size-budget.json is the tight budget. These are a backstop at +5%.
@@ -34,11 +34,11 @@ jobs:
 
   node:
     name: npm package
-    uses: cteic/foundry/.github/workflows/checks.yml@0000000000000000000000000000000000000000 # FOUNDRY_REF
+    uses: cteic/foundry/.github/workflows/checks.yml@72d4f11f4db972fed91b2de2e6251547fd6c6794 # dev
     with:
       working-directory: npm
       # The tests load the real module, so the install builds it. go.mod pins
-      # go 1.27.4, and the go command downloads that toolchain when the
+      # go 1.27.5, and the go command downloads that toolchain when the
       # runner's Go is older (GOTOOLCHAIN=auto).
       install-command: pnpm install --frozen-lockfile && pnpm wasm
       test-command: pnpm test && pnpm size && pnpm policy
@@ -90,6 +90,36 @@ jobs:
       # go-checks.yml runs this too. It is repeated here so a stale contract
       # names itself in the check list.
       - run: go test ./internal/wasmcall -run 'TestContract' -count=1
+
+  fuzz:
+    name: Fuzz the decoders briefly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      # go test -fuzz takes one package and one target at a time. Each target
+      # starts from the seeds in its test file, which the Go job also runs.
+      - name: Fuzz each target for 15 seconds
+        run: |
+          set -euo pipefail
+          while read -r package target; do
+            echo "::group::$package $target"
+            go test "$package" -run '^$' -fuzz "^$target\$" -fuzztime 15s
+            echo "::endgroup::"
+          done <<'TARGETS'
+          ./internal/textfmt FuzzQuote
+          ./invoice FuzzParse
+          ./invoice FuzzParseSigned
+          ./tx FuzzParse
+          ./explain FuzzExplain
+          ./internal/wasmcall FuzzExplain
+          TARGETS
 
   actionlint:
     name: Lint workflows
