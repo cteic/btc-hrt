@@ -1,6 +1,6 @@
 module github.com/cteic/btc-hrt
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/btcsuite/btcd v0.25.1-0.20260310163610-1c55c7c18179
