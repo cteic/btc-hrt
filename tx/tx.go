@@ -74,6 +74,11 @@ const (
 	// clock. A lock counts as passed only once the clock is this far past
 	// it, so a lock that has only just passed is never called stale.
 	medianTimePastLag = 2 * time.Hour
+
+	// No output, and no sum of outputs, may exceed the 21 million bitcoin
+	// that can ever exist (MAX_MONEY in Bitcoin Core's
+	// src/consensus/amount.h).
+	maxMoneySats = 21_000_000 * 100_000_000
 )
 
 // LockStatus says whether nLockTime can delay a transaction. The values are
@@ -210,8 +215,35 @@ func Parse(input, network string, now time.Time) (*Summary, error) {
 	if len(msg.TxOut) == 0 {
 		return nil, fmt.Errorf("%w: no outputs", ErrInvalidTx)
 	}
+	if err := checkOutputValues(&msg); err != nil {
+		return nil, err
+	}
 
 	return summarise(&msg, network, params, now), nil
+}
+
+// checkOutputValues applies the value rules of CheckTransaction in Bitcoin
+// Core's src/consensus/tx_check.cpp: no output is negative or above
+// maxMoneySats, and neither is the running total. btcd's Deserialize accepts
+// any int64, so without this a malformed transaction could wrap the total
+// and read as a small or zero amount.
+func checkOutputValues(msg *wire.MsgTx) error {
+	var total int64
+	for i, out := range msg.TxOut {
+		if out.Value < 0 {
+			return fmt.Errorf("%w: output %d has a negative value of %d sats", ErrInvalidTx, i, out.Value)
+		}
+		if out.Value > maxMoneySats {
+			return fmt.Errorf("%w: output %d is %d sats, more than the 21 million bitcoin that can exist", ErrInvalidTx, i, out.Value)
+		}
+		// Both operands are at most maxMoneySats, so the sum cannot
+		// overflow an int64 before it is checked.
+		total += out.Value
+		if total > maxMoneySats {
+			return fmt.Errorf("%w: the outputs add up to more than the 21 million bitcoin that can exist", ErrInvalidTx)
+		}
+	}
+	return nil
 }
 
 func summarise(msg *wire.MsgTx, network string, params *chaincfg.Params, now time.Time) *Summary {
