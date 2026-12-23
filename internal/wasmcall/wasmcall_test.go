@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,9 @@ const coffeeInvoice = "lnbc25m1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqc
 // BIP 143's signed P2SH-P2WPKH example.
 const segwitTx = "01000000000101db6b1b20aa0fd7b23880be2ecbd4a98130974cf4748fb66092ac4d3ceb1a5477010000001716001479091972186c449eb1ded22b78e40d009bdf0089feffffff02b8b4eb0b000000001976a914a457b684d7f0d539a46a45bbc043f35b59d0d96388ac0008af2f000000001976a914fd270b1ee6abcaea97fea7ad0402e8bd8ad6d77c88ac02473044022047ac8e878352d3ebbde1c94ce3a10d057c24175747116f8288e5d794d12d482f0220217f36a485cae903c713331d877c1f64677e3622ad4010726870540656fe9dcb012103ad1d8e89212f0b92c74d23bb710c00662ad1470198ac48c43f7d6f93a2a2687392040000"
 
+// negativeOutputTx has one input and one output worth -1 sats.
+const negativeOutputTx = "020000000100000000000000000000000000000000000000000000000000000000000000000000000000ffffffff01ffffffffffffffff015100000000"
+
 const nowJSON = `{"nowUnix": 1764000000}`
 
 func TestCodeFor(t *testing.T) {
@@ -29,6 +33,7 @@ func TestCodeFor(t *testing.T) {
 	}{
 		{name: "empty", err: explain.ErrEmptyInput, want: CodeEmptyInput},
 		{name: "unrecognised", err: fmt.Errorf("%w: hint", explain.ErrUnrecognised), want: CodeUnrecognised},
+		{name: "input too long", err: fmt.Errorf("%w: 900000 bytes", explain.ErrInputTooLong), want: CodeInputTooLong},
 		{name: "missing now", err: explain.ErrMissingNow, want: CodeMissingNow},
 		{name: "invalid invoice", err: fmt.Errorf("%w (mainnet): %w", invoice.ErrInvalidInvoice, errors.New("bad checksum")), want: CodeInvalidInvoice},
 		{name: "invoice network", err: invoice.ErrUnknownNetwork, want: CodeUnknownNetwork},
@@ -156,6 +161,8 @@ func TestExplainFailures(t *testing.T) {
 		{name: "unrecognised", input: "hello", options: nowJSON, want: CodeUnrecognised},
 		{name: "invoice with broken checksum", input: coffeeInvoice[:len(coffeeInvoice)-1] + "q", options: nowJSON, want: CodeInvalidInvoice},
 		{name: "truncated tx", input: segwitTx[:120], options: nowJSON, want: CodeInvalidTx},
+		{name: "input over the limit", input: strings.Repeat("00", explain.MaxInputBytes/2+1), options: nowJSON, want: CodeInputTooLong},
+		{name: "tx with a negative output", input: negativeOutputTx, options: nowJSON, want: CodeInvalidTx},
 		{name: "unknown network", input: segwitTx, options: `{"nowUnix": 1, "network": "moon"}`, want: CodeUnknownNetwork},
 		{name: "bad options", input: segwitTx, options: `{}`, want: CodeBadArgument},
 	}
@@ -257,4 +264,15 @@ func leafOf(t *testing.T, tree any, key string) any {
 		t.Fatalf("outer = %#v, want one item", root["outer"])
 	}
 	return object(t, map[string]any{"item": outer[0]}, "item")[key]
+}
+
+func TestCheckInputLength(t *testing.T) {
+	t.Parallel()
+	if err := CheckInputLength(explain.MaxInputBytes); err != nil {
+		t.Errorf("CheckInputLength(%d) = %v, want nil", explain.MaxInputBytes, err)
+	}
+	err := CheckInputLength(explain.MaxInputBytes + 1)
+	if got := CodeFor(err); err == nil || got != CodeInputTooLong {
+		t.Errorf("CheckInputLength(%d) = %v with code %q, want code %q", explain.MaxInputBytes+1, err, got, CodeInputTooLong)
+	}
 }

@@ -85,6 +85,14 @@ func callExplain(args []js.Value) map[string]any {
 		return wasmcall.Failure(fmt.Errorf("%w: explain takes (input: string, options: {nowUnix, network?})",
 			wasmcall.ErrBadArgument))
 	}
+	// A string's length counts UTF-16 code units, never more than its UTF-8
+	// bytes, so an input over the limit is refused before String copies it
+	// into Go. syscall/js reads length from objects only, so Object wraps
+	// the string first, which does not copy it.
+	length := js.Global().Get("Object").Invoke(args[0]).Length()
+	if err := wasmcall.CheckInputLength(length); err != nil {
+		return wasmcall.Failure(err)
+	}
 	optionsJSON := js.Global().Get("JSON").Call("stringify", args[1]).String()
 	return wasmcall.Explain(args[0].String(), optionsJSON)
 }

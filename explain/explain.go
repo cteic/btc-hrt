@@ -29,11 +29,21 @@ const (
 // empty. Invoices carry their own network in the prefix.
 const DefaultNetwork = "mainnet"
 
+// MaxInputBytes is the longest input Explain reads, after trimming space.
+// It is 800 kB of hex, a 400 kB transaction: the largest a node relays by
+// default (400,000 weight units). A BOLT 11 invoice is far shorter. Longer
+// input is refused before any of it is decoded, so a huge paste cannot make
+// the decoder allocate several copies of it.
+const MaxInputBytes = 800_000
+
 // Errors for input that is neither kind. Errors from the invoice and tx
 // packages pass through wrapped, so errors.Is works on those too.
 var (
 	ErrEmptyInput   = errors.New("input is empty")
 	ErrUnrecognised = errors.New("input is not a Lightning invoice or a raw transaction")
+
+	// ErrInputTooLong means the input is longer than MaxInputBytes.
+	ErrInputTooLong = errors.New("input is too long")
 
 	// ErrMissingNow means Options.Now was not set, so invoice expiry or a
 	// transaction's timestamp locktime cannot be judged. This is a caller
@@ -71,6 +81,9 @@ func Explain(input string, opts Options) (*Result, error) {
 	trimmed := strings.TrimSpace(input)
 	if trimmed == "" {
 		return nil, ErrEmptyInput
+	}
+	if len(trimmed) > MaxInputBytes {
+		return nil, fmt.Errorf("%w: %d bytes, and the limit is %d", ErrInputTooLong, len(trimmed), MaxInputBytes)
 	}
 
 	switch {
