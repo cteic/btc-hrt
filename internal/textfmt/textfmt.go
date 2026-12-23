@@ -93,22 +93,41 @@ func DateTime(t time.Time) string {
 	return t.UTC().Format("2 Jan 2006, 15:04 UTC")
 }
 
-// Quote prepares text from an invoice for a headline: control characters
-// and line breaks become spaces, runs of spaces collapse, and text longer
-// than limit runes is cut with "...". The result is wrapped in double quotes.
+// Quote prepares text from an invoice for a headline. The payee writes that
+// text, so nothing in it may change how the rest of the line reads:
+//
+//   - control characters and line breaks become spaces, and runs of spaces
+//     collapse;
+//   - format characters (Unicode category Cf) are dropped. They are
+//     invisible, and the bidirectional overrides among them, such as U+202E,
+//     reorder the text that follows on screen;
+//   - every quotation mark becomes an apostrophe, so the text cannot close
+//     the quotes early and pose as part of the sentence;
+//   - text longer than limit runes is cut with "...".
+//
+// The result is wrapped in double quotes.
 func Quote(s string, limit int) string {
-	cleaned := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.IsSpace(r) {
-			return ' '
-		}
-		return r
-	}, s)
+	cleaned := strings.Map(quoteRune, s)
 	cleaned = strings.Join(strings.Fields(cleaned), " ")
 	runes := []rune(cleaned)
 	if len(runes) > limit {
 		cleaned = strings.TrimRight(string(runes[:limit]), " ") + "..."
 	}
 	return `"` + cleaned + `"`
+}
+
+// quoteRune maps one rune of quoted text. A negative result drops the rune.
+func quoteRune(r rune) rune {
+	switch {
+	case unicode.IsControl(r), unicode.IsSpace(r):
+		return ' '
+	case unicode.Is(unicode.Cf, r):
+		return -1
+	case unicode.Is(unicode.Quotation_Mark, r):
+		return '\''
+	default:
+		return r
+	}
 }
 
 // Plural renders a count with a noun, adding "s" unless the count is one:
