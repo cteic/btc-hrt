@@ -13,6 +13,8 @@ The decoder is Go (btcd and lnd's zpay32), compiled to WebAssembly and shipped i
 
 ## Install
 
+`@cteic/btc-hrt` is not yet published to npm, so `pnpm add @cteic/btc-hrt` fails today. Until the first release, build the package from the repository: see Development below. After the first release:
+
 ```sh
 pnpm add @cteic/btc-hrt
 ```
@@ -113,6 +115,7 @@ try {
 | ----------------- | --------------------------------------------------------------------------------- |
 | `empty_input`     | Nothing but whitespace                                                            |
 | `unrecognised`    | Not an invoice or transaction hex. `detail` says what it looks like instead       |
+| `input_too_long`  | More than 800,000 bytes after trimming. Nothing is decoded                        |
 | `invalid_invoice` | An invoice prefix that fails BOLT 11 decoding or its signature check              |
 | `invalid_tx`      | Hex that is not a well-formed transaction                                         |
 | `unknown_network` | A `network` other than mainnet, testnet, signet or regtest                        |
@@ -169,7 +172,6 @@ The package is MIT. `btc-hrt.wasm` links the Go runtime and third-party Go modul
 ## Development
 
 ```sh
-scripts/vendor.sh   # until @cteic/go-wasm is on npm: packs it from a foundry checkout
 pnpm install
 pnpm wasm           # builds wasm/ with the go on PATH
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build

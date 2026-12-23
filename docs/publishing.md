@@ -1,100 +1,72 @@
 # Publishing @cteic/btc-hrt
 
-The `Release` workflow (`.github/workflows/release.yml`) publishes with npm trusted publishing (OIDC) and provenance. It holds no npm token. Before it can run, foundry must release the packages this one depends on, and an owner must do the one-time steps below once.
+`@cteic/btc-hrt` is not yet published. `npm view @cteic/btc-hrt version` returned 404 on 23 December 2026. This page lists what is in place, the steps an owner must take once for the first release, and the flow for every release after it.
 
-Nothing here has been run. Each step is for the owner to do by hand, in order.
+## What is in place
 
-## What must happen in foundry first
+| Piece              | State                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository         | `cteic/btc-hrt` is public, which npm provenance needs. `dev` is the default branch, `main` is the release branch                                      |
+| Dependencies       | `@cteic/go-wasm` (`^1.0.0`, runtime) and `@cteic/install-policy` (development) install from npm. The lockfile holds no tarball or `file:` override    |
+| `CI` workflow      | Calls foundry's reusable `go-checks.yml` and `checks.yml`, both pinned to one full commit SHA of foundry's `dev`. Runs on every pull request          |
+| `Release` workflow | On `dev`, opens a version PR when a changeset is pending. On `main`, builds, runs every gate and publishes with npm trusted publishing and provenance |
+| Pending changeset  | `npm/.changeset/first-release.md` is a `minor` bump, so the first version PR sets `0.1.0`                                                             |
+| npm token          | None. The `publish` job uses OIDC (`id-token: write`), so no secret is stored in the repository                                                       |
 
-`@cteic/btc-hrt` depends on `@cteic/go-wasm` (`^1.0.0`) at runtime and on `@cteic/install-policy` (`1.0.0`) in development. Neither is on npm yet. Until they are, local development installs them from tarballs that `npm/scripts/vendor.sh` packs, through the `overrides` block in `npm/pnpm-workspace.yaml`. The release workflow refuses to publish while that block exists.
+## What each merge does
 
-1. Merge foundry's `feat/go-toolchain` branch to foundry's `dev`. It holds `packages/go-wasm`, its seven `major` changesets and `.github/workflows/go-checks.yml`.
-2. Merge foundry's version PR, then its `dev` to `main` release PR. Follow foundry's `docs/publishing.md` for the first publish of `@cteic/go-wasm` and `@cteic/install-policy`: both need a hand publish and a trusted publisher, like every foundry package.
-3. Confirm both are on npm:
+- A pull request runs `CI`, `Commit check` and `CodeRabbit config`. `Release` does not run on pull requests.
+- A merge to `dev` runs `Release`. Its `version` job opens or updates a `chore: version packages` pull request. It publishes nothing.
+- A merge to `main` runs `Release`. Its `publish` job runs `changeset publish`, which publishes each version npm does not have yet. Until the trusted publisher in step 5 exists, the job has no npm credentials, so it fails at the publish step and nothing is published.
 
-   ```sh
-   npm view @cteic/go-wasm version        # expect 1.0.0
-   npm view @cteic/install-policy version # expect 1.0.0
-   ```
+## First release, once
 
-   If `@cteic/go-wasm` comes out at another version, change the range in `npm/package.json` to match.
-
-4. Copy the full commit SHA of foundry's default branch that contains `go-checks.yml`:
-
-   ```sh
-   gh api repos/cteic/foundry/commits/dev --jq .sha
-   ```
-
-## Switch this repo to the published packages
-
-5. In `npm/`, delete the `overrides` block at the end of `pnpm-workspace.yaml`, delete `scripts/vendor.sh` and the `vendor` script in `package.json`, then reinstall and run the gate:
+1. Protect `main` and `dev` on the repository's Settings, Branches page: require a pull request and the `CI` checks.
+2. On the Settings, Actions, General page, allow GitHub Actions to create pull requests. The `version` job needs it.
+3. Merge the `chore: version packages` pull request that `Release` opens on `dev`. It sets the version to `0.1.0` and writes `npm/CHANGELOG.md`.
+4. Publish `0.1.0` by hand from a clean checkout of `dev`, with npm 2FA ready. npm sets a trusted publisher on a package's settings page, so the package has to exist first:
 
    ```sh
    cd npm
-   rm -rf vendor scripts/vendor.sh
-   pnpm install
-   pnpm wasm && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm size && pnpm test:pack
+   pnpm install --frozen-lockfile
+   pnpm wasm && pnpm build && pnpm test:pack
+   pnpm publish --access public
    ```
 
-6. In `.github/workflows/ci.yml`, replace both `0000000000000000000000000000000000000000 # FOUNDRY_REF` with the SHA from step 4, followed by `# dev`. Run `actionlint`.
-7. Commit steps 5 and 6 together: `chore(npm): use the published @cteic packages`.
+   `publishConfig.provenance` is `true`, and npm creates provenance only inside a CI provider. If the hand publish fails on provenance, run it as `NPM_CONFIG_PROVENANCE=false pnpm publish --access public`. Which of the two pnpm 11.5.2 needs has not been tested. Every later release comes from the workflow and carries provenance.
 
-## Create the repository
+5. Open <https://www.npmjs.com/package/@cteic/btc-hrt/access> and add a trusted publisher:
 
-The Go module path is `github.com/cteic/btc-hrt` and `npm/package.json` names `cteic/btc-hrt` as its repository, so the repo must be exactly that.
+   | Field             | Value          |
+   | ----------------- | -------------- |
+   | Provider          | GitHub Actions |
+   | Organisation      | `cteic`        |
+   | Repository        | `btc-hrt`      |
+   | Workflow filename | `release.yml`  |
+   | Environment       | leave empty    |
 
-8. Create the repository and push. npm provenance needs a public repository, so create it public, or make it public before the first workflow publish:
+6. On the same page, require 2FA and disallow tokens, so only the workflow can publish.
+7. Open a `dev` to `main` pull request and merge it. `changeset publish` skips `0.1.0`, which npm already has, so this run proves the workflow without publishing.
+8. Change "not yet published" in `README.md` and `npm/README.md`, and the first line of this page.
 
-   ```sh
-   gh repo create cteic/btc-hrt --public --description "Human-readable Bitcoin and Lightning"
-   git remote add origin git@github.com:cteic/btc-hrt.git
-   git push origin main
-   git push origin main:dev
-   gh repo edit cteic/btc-hrt --default-branch dev
-   git push origin feat/npm-package
-   gh pr create --repo cteic/btc-hrt --base dev --head feat/npm-package --title "feat(npm): publish the decoder as @cteic/btc-hrt"
-   ```
-
-9. Protect `main` and `dev` on the repository's Settings, Branches page: require the `CI` checks and a pull request.
-10. Merge the PR once CI is green. On `dev`, the `Release` workflow opens a `chore: version packages` PR that sets the version to `0.1.0`. Merge it.
-
-## First publish, by hand
-
-npm sets trusted publishers on a package's settings page, which suggests the package must exist first. Foundry's `docs/publishing.md` makes the same assumption. **Unverified.** If npm lets you add a trusted publisher before the package exists, skip step 11.
-
-11. From a clean checkout of `dev` after step 10, with 2FA ready:
-
-    ```sh
-    cd npm
-    pnpm install --frozen-lockfile
-    pnpm wasm && pnpm build && pnpm test:pack
-    pnpm publish --access public
-    ```
-
-    `publishConfig.provenance` is `true`, and provenance only works inside a CI provider. If the hand publish fails on provenance, run it as `NPM_CONFIG_PROVENANCE=false pnpm publish --access public`. **Unverified** which of the two pnpm 11.5.2 needs.
-
-12. Open <https://www.npmjs.com/package/@cteic/btc-hrt/access> and add a trusted publisher:
-
-    | Field             | Value          |
-    | ----------------- | -------------- |
-    | Provider          | GitHub Actions |
-    | Organisation      | `cteic`        |
-    | Repository        | `btc-hrt`      |
-    | Workflow filename | `release.yml`  |
-    | Environment       | leave empty    |
-
-13. On the same page, require 2FA and disallow tokens, so only the workflow can publish.
-
-npm does not check the trusted publisher when you save it, and foundry's notes say the setup expires if no publish uses it within 2 days. If it expires, add it again.
+Steps 4 to 6 have not been run for this package. They follow foundry's `docs/publishing.md`, which describes the same first publish for the foundry packages.
 
 ## Every release after that
 
-14. Open a PR to `dev` with a changeset: `cd npm && pnpm changeset`.
-15. Merge it. The workflow opens or updates the version PR. Merge that.
-16. Open a `dev` to `main` PR and merge it. The `publish` job builds the wasm with the Go that `go.mod` pins, runs every gate including the size budget and the pack test, and runs `changeset publish`, which skips versions already on npm.
-17. Check the result:
+1. Open a pull request to `dev` with a changeset: `cd npm && pnpm changeset`.
+2. Merge it. `Release` opens or updates the version pull request. Merge that.
+3. Open a `dev` to `main` pull request and merge it. The `publish` job builds the WebAssembly module with the Go that `go.mod` pins, runs the Go gate, the size budget, format, lint, typecheck, tests, build and the pack test, then runs `changeset publish`.
+4. Check the result:
 
-    ```sh
-    npm view @cteic/btc-hrt version
-    npm view @cteic/btc-hrt dist.attestations --json   # provenance present
-    ```
+   ```sh
+   npm view @cteic/btc-hrt version
+   npm view @cteic/btc-hrt dist.attestations --json   # provenance present
+   ```
+
+## Moving the foundry pin
+
+`.github/workflows/ci.yml` names one foundry commit twice. To take a newer `go-checks.yml` or `checks.yml`, replace both with the same full SHA and run `actionlint`:
+
+```sh
+gh api repos/cteic/foundry/commits/dev --jq .sha
+```
